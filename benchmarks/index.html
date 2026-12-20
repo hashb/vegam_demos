@@ -117,7 +117,7 @@
       <p class="lead">All four engines use second-order TOPPRA on the same three UR5e moves, sampling positions every 2 ms. Measured with vegam v0.0.2; each median covers 60 runs on an Apple M4 Max.</p>
       <div class="panel">
         <div class="toolbar">
-          <label>Parameterizer<select id="output"><option value="cubic">Cubic spline</option><option value="constant">Constant acceleration</option></select></label>
+          <label>Parameterizer<select id="output"><option value="constant" selected>Constant acceleration</option><option value="cubic">Cubic spline</option></select></label>
           <label class="grid-picker">Grid points <input type="range" min="0" max="6" value="3" id="recordGrid"><output for="recordGrid">321</output></label>
         </div>
         <div class="pair">
@@ -141,7 +141,7 @@
       <div class="panel padded">
         <div class="row wrap">
           <h3 id="tradeTitle">Grid sweep</h3>
-          <label>Parameterizer<select id="tradeOutput"><option value="cubic">Cubic spline</option><option value="constant">Constant acceleration</option></select></label>
+          <label>Parameterizer<select id="tradeOutput"><option value="constant" selected>Constant acceleration</option><option value="cubic">Cubic spline</option></select></label>
         </div>
         <div id="engines" class="legend"></div>
         <div id="scatter" class="plot"></div>
