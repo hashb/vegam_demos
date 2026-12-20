@@ -19,9 +19,9 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-set(VEGAM_REVISION 1566eeb8100ff0c52d55a0611c964c84b8361499 CACHE STRING
-    "vegam commit the extension is built against")
-set(VEGAM_REPOSITORY https://github.com/hashb/vegam-topp3-dev.git CACHE STRING
+set(VEGAM_REVISION 7090cc7481afdef49c80e122f1549f364fbd81a8 CACHE STRING
+    "vegam commit the extension is built against (v0.0.2)")
+set(VEGAM_REPOSITORY https://github.com/hashb/vegam.git CACHE STRING
     "vegam Git repository")
 
 # vegam as a library only: its own WebAssembly target is replaced by the one below.

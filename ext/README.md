@@ -1,13 +1,13 @@
 # vegam extensions for the demos
 
-This directory shows how to extend [vegam](https://github.com/hashb/vegam-topp3-dev)
+This directory shows how to extend [vegam](https://github.com/hashb/vegam)
 without changing it. It builds the `wasm/vegam/vegam.{js,wasm}` module used
 by every demo from:
 
 - vegam at the revision pinned in [`CMakeLists.txt`](CMakeLists.txt)
   (`VEGAM_REVISION`), as a library;
 - vegam's own `bindings/wasm.cpp`, unchanged, so the JavaScript API documented
-  in vegam's `docs/wasm.md` (`Path`, `Constraints`, `SerialChain`, `plan`)
+  in vegam's [`docs/wasm.md`](https://docs.vegam.fyi/wasm.html) (`Path`, `Constraints`, `SerialChain`, `plan`)
   stays the same;
 - the extensions here, which use only vegam's public C++ API: built-in
   constraints with callbacks (`constraint::JointTorque`,

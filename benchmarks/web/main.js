@@ -79,7 +79,8 @@ let worker;
 
 function showReplay(result) {
   samples = result;
-  $('status').textContent = samples.waypointTimes ? 'Live WASM · Experimental' : 'Live WASM';
+  const ver = solver.version ? ' v' + solver.version() : '';
+  $('status').textContent = samples.waypointTimes ? `Live WASM${ver} · Experimental` : `Live WASM${ver}`;
   $('status').classList.add('live');
   $('solve').textContent = samples.ms.toFixed(2) + ' ms';
   $('duration').textContent = samples.duration.toFixed(3) + ' s';
@@ -115,7 +116,7 @@ function run() {
   try {
     if (waypoint) {
       $('liveNote').textContent = 'Experimental · Waypoint Solver chooses the path between ' + count +
-        ' poses with fixed joint limits of π rad/s, 15 rad/s² and 200 rad/s³. Vertical guides mark arrivals.';
+        ' poses with fixed joint limits of π rad/s, 15 rad/s² and 200 rad/s³. Vertical guides mark arrivals. Capped at 11 waypoints (larger counts currently fail smoothing in v0.0.2).';
       worker = new Worker(new URL('./waypoint-worker.js', import.meta.url), {type: 'module'});
       worker.onmessage = ({data}) => {
         worker.terminate();
@@ -141,7 +142,12 @@ $('move').onchange = $('solver').onchange = waypointSlider.oninput = run;
 function recorded() {
   if (timings) comparison(timings, grids[$('grid').value]);
 }
-$('output').onchange = recorded;
+const outputs = [$('output'), $('tradeOutput')];
+function setOutput(value) {
+  for (const select of outputs) select.value = value;
+  recorded();
+}
+for (const select of outputs) select.onchange = () => setOutput(select.value);
 new ResizeObserver(recorded).observe($('scatter'));
 const sliders = [$('grid'), $('recordGrid')];
 function setGrid(value) {

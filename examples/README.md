@@ -1,7 +1,7 @@
 # C++ and Python examples
 
 Each browser demo, as a short C++ program and a short Python script that plan
-the same motion with [vegam](https://github.com/hashb/vegam-topp3-dev) and
+the same motion with [vegam](https://github.com/hashb/vegam) and
 print the same comparison the demo shows. They cover the planning only: no
 scene, no inverse kinematics, no collision checks. Each one reads the demo's
 joint path (and its robot) from [`data/`](data/), sets the same limits, plans
@@ -54,15 +54,17 @@ sampling.
 
 ## Running the Python examples
 
-The Python examples need vegam's Python package, `pyvegam`, built from the
-vegam sources (the `pyvegam` on PyPI is an unrelated project), and numpy.
+The Python examples need vegam's Python package, `pyvegam`, and numpy.
 Python 3.10 or later:
 
 ```sh
-python3 -m venv .venv && . .venv/bin/activate
-pip install /path/to/vegam            # a vegam checkout at VEGAM_REVISION
+uv venv && . .venv/bin/activate
+uv pip install pyvegam
 python examples/python/palletizing.py
 ```
+
+To build `pyvegam` from a local vegam checkout instead, run
+`uv pip install /path/to/vegam`.
 
 vegam has no robot model of its own: tool and torque constraints take
 callbacks. [`python/common.py`](python/common.py) has a small numpy

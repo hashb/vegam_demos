@@ -59,14 +59,14 @@ export_source() {
   touch "$dest/.exported"
 }
 
-vegam_rev=0e7512c33421f58bdf36c08d92b256c519868ff5
+vegam_rev=7090cc7481afdef49c80e122f1549f364fbd81a8  # v0.0.2
 stock_rev=7a7bbcaa1a47c324964d4f013a1e21642edc9eac
 patched_rev=125d6fcca23a46d68b2a3cbb16f407325c8a5f38
 vamp_rev=7a5052da0565ac17825af217ea82978ad46b28f6
 vegam="$work/src/$vegam_rev"
 stock="$work/src/$stock_rev"
 patched="$work/src/$patched_rev"
-export_source "${VEGAM_SOURCE_DIR:-../vegam-topp3-dev}" git@github.com:hashb/vegam-topp3-dev.git "$vegam_rev" "$vegam"
+export_source "${VEGAM_SOURCE_DIR:-../vegam}" https://github.com/hashb/vegam.git "$vegam_rev" "$vegam"
 export_source "${TOPPRA_SOURCE_DIR:-../toppra}" https://github.com/hashb/toppra.git "$stock_rev" "$stock"
 export_source "${TOPPRA_SOURCE_DIR:-../toppra}" https://github.com/hashb/toppra.git "$patched_rev" "$patched"
 

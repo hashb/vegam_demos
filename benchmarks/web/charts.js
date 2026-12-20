@@ -3,8 +3,8 @@ import {grids, jerkLimit} from './motion.js';
 const engines = {
   vegam: ['vegam', 'blue'],
   toppra_cpp_optimized: ['TOPPRA C++ (patched)', 'teal', 'https://github.com/hashb/toppra/pull/5'],
-  toppra_python: ['TOPPRA Python', 'orange'],
   toppra_cpp: ['TOPPRA C++', 'purple'],
+  toppra_python: ['TOPPRA Python', 'orange'],
 };
 
 function engineLabel([name, , url]) {

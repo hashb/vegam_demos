@@ -70,7 +70,7 @@ for (const line of rows) {
 assert.equal(count, 3 * grids.length);
 
 // Same default 11-pose inputs solved with the native C++ WaypointSolver.
-const native = { reach: 1.27548125358, cross: 1.42289143973, short: 1.02100903168 };
+const native = { reach: 1.30111841609, cross: 1.41988879297, short: 1.11043816684 };
 for (const [move, duration] of Object.entries(native)) {
   const poses = transfer(move);
   for (const n of waypointCounts) {
@@ -110,5 +110,5 @@ close(second.step.magnitude, 8.96204068212206);
 close(wrist(second), 57.12014420679063);
 assert.ok(wrist(third) <= 1);
 close(second.duration, 1.7155451118592056);
-close(third.duration, 1.7919455375506799);
+close(third.duration, 1.7917982038630151);
 console.log(`${2 * count} grid replays, ${3 * waypointCounts.length} waypoint replays and both bookshelf trajectories passed.`);

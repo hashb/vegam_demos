@@ -5,33 +5,34 @@
 
 # vegam demos
 
-Browser demos of [vegam](https://github.com/hashb/vegam-topp3-dev), a fast,
-jerk-limited time-optimal path parameterization library, compiled to
-WebAssembly. **[Open the demos](https://hashb.github.io/vegam-demos/)**
+Browser demos of [vegam](https://github.com/hashb/vegam)
+([vegam.fyi](https://vegam.fyi/) · [docs.vegam.fyi](https://docs.vegam.fyi/)),
+a time-optimal path parameterization library for robots, compiled to
+WebAssembly. **[Open the demos](https://demos.vegam.fyi/)**
 (GitHub Pages, served from `main`).
 
 The demos run client-side, with planning in WebAssembly and three.js for
 the scenes. The site is plain ES modules with no build step.
 
-[Open the interactive benchmarks](https://hashb.github.io/vegam-demos/benchmarks/)
+[Open the interactive benchmarks](https://demos.vegam.fyi/benchmarks/)
 to replay a UR5e transfer, inspect joint jerk and explore timing by grid size.
 The [UR5e benchmark](benchmarks/ur5e/) compares vegam, TOPPRA Python and
 two TOPPRA C++ builds from path construction through 2 ms position sampling.
-Run [`make bench`](benchmarks/#reproduce) to measure all six workloads locally
-with vegam source access, or `make bench-plots` to redraw all seven plots from
+Run [`make bench`](benchmarks/#reproduce) to measure all six workloads locally,
+or `make bench-plots` to redraw all seven plots from
 the published CSVs with just Make and [uv](https://docs.astral.sh/uv/).
 
 ## Demos
 
 <table>
 <tr>
-<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/adhesive-dispensing/"><img src="docs/adhesive-dispensing.png" alt="KUKA dispensing on a curved windshield"></a></td>
+<td width="42%" valign="top"><a href="https://demos.vegam.fyi/adhesive-dispensing/"><img src="docs/adhesive-dispensing.png" alt="KUKA dispensing on a curved windshield"></a></td>
 <td valign="top">
 
 ### Adhesive dispensing
 
-[Windshield bonding](https://hashb.github.io/vegam-demos/adhesive-dispensing/)
-and [gearbox sealing](https://hashb.github.io/vegam-demos/adhesive-dispensing/#gearbox)
+[Windshield bonding](https://demos.vegam.fyi/adhesive-dispensing/)
+and [gearbox sealing](https://demos.vegam.fyi/adhesive-dispensing/#gearbox)
 with a KUKA KR 210 L150. Draw a custom pattern on the glass and the demo maps
 it onto the surface and solves inverse kinematics, so no poses are taught by
 hand.
@@ -45,7 +46,7 @@ the target cross-section.
 </td>
 </tr>
 <tr>
-<td valign="top"><a href="https://hashb.github.io/vegam-demos/bin-picking/"><img src="docs/bin-picking.png" alt="Bin-picking demo"></a></td>
+<td valign="top"><a href="https://demos.vegam.fyi/bin-picking/"><img src="docs/bin-picking.png" alt="Bin-picking demo"></a></td>
 <td valign="top">
 
 ### Random bin picking
@@ -64,7 +65,7 @@ or drag on the plots to inspect a pick.
 </td>
 </tr>
 <tr>
-<td valign="top"><a href="https://hashb.github.io/vegam-demos/palletizing/"><img src="docs/palletizing.png" alt="Palletizing demo"></a></td>
+<td valign="top"><a href="https://demos.vegam.fyi/palletizing/"><img src="docs/palletizing.png" alt="Palletizing demo"></a></td>
 <td valign="top">
 
 ### Palletizing
@@ -87,7 +88,7 @@ stack, and raised until clear.
 </td>
 </tr>
 <tr>
-<td valign="top"><a href="https://hashb.github.io/vegam-demos/arc-welding/"><img src="docs/arc-welding.png" alt="Arc welding demo"></a></td>
+<td valign="top"><a href="https://demos.vegam.fyi/arc-welding/"><img src="docs/arc-welding.png" alt="Arc welding demo"></a></td>
 <td valign="top">
 
 ### Arc welding
@@ -112,7 +113,7 @@ limit is binding.
 </td>
 </tr>
 <tr>
-<td valign="top"><a href="https://hashb.github.io/vegam-demos/inspection/"><img src="docs/inspection.png" alt="Fly-by inspection demo"></a></td>
+<td valign="top"><a href="https://demos.vegam.fyi/inspection/"><img src="docs/inspection.png" alt="Fly-by inspection demo"></a></td>
 <td valign="top">
 
 ### Fly-by inspection
@@ -138,7 +139,7 @@ allowed blur and the window.
 </td>
 </tr>
 <tr>
-<td width="42%" valign="top"><a href="machine-tending/"><img src="docs/previews/machine-tending.webp" alt="A UR5 lowering a blank into the fixture of a CNC machine"></a></td>
+<td width="42%" valign="top"><a href="https://demos.vegam.fyi/machine-tending/"><img src="docs/previews/machine-tending.webp" alt="A UR5 lowering a blank into the fixture of a CNC machine"></a></td>
 <td valign="top">
 
 ### Machine tending
@@ -159,17 +160,17 @@ speed, and per-joint torque.
 </td>
 </tr>
 <tr>
-<td width="42%" valign="top"><a href="lab-transport/"><img src="docs/previews/lab-transport.webp" alt="A UR5 holding a powered 20 mL pipette over a laboratory bench"></a></td>
+<td width="42%" valign="top"><a href="https://demos.vegam.fyi/lab-transport/"><img src="docs/previews/lab-transport.webp" alt="A UR5 holding a powered 20 mL pipette over a laboratory bench"></a></td>
 <td valign="top">
 
 ### Lab transport
 
-1. [Pipette transfer](lab-transport/) draws 20 mL of water, carries it to a
+1. [Pipette transfer](https://demos.vegam.fyi/lab-transport/) draws 20 mL of water, carries it to a
    second beaker, dispenses and returns empty. Compare joint limits alone
    with `ToolJerkNorm` applied at the glass nozzle tip (515 mm below the
    flange). The plots show tip jerk and tip acceleration during the loaded
    transfer; the drop cue uses an illustrative threshold for sustained tip jerk.
-2. [Tube rack](lab-transport/rack.html) carries six open tubes to an analyzer
+2. [Tube rack](https://demos.vegam.fyi/lab-transport/rack.html) carries six open tubes to an analyzer
    dock. Compare joint limits alone with a tray-frame friction cone and a
    tool jerk limit. The plots show lateral tray acceleration against the moving
    friction cone and liquid wave height at the 3.5 mm tube rim.
@@ -177,12 +178,12 @@ speed, and per-joint torque.
 </td>
 </tr>
 <tr>
-<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/robot-milling/"><img src="docs/previews/robot-milling.webp" alt="UR5 milling a clamped panel"></a></td>
+<td width="42%" valign="top"><a href="https://demos.vegam.fyi/robot-milling/"><img src="docs/previews/robot-milling.webp" alt="UR5 milling a clamped panel"></a></td>
 <td valign="top">
 
 ### Robot milling
 
-[Mill six passes](https://hashb.github.io/vegam-demos/robot-milling/) across
+[Mill six passes](https://demos.vegam.fyi/robot-milling/) across
 a panel with a UR5. The planner estimates how far the cutter deflects under
 load from the arm's pose, joint stiffness and feed rate. It accounts for
 cutting forces in the joint torque limits.
@@ -194,12 +195,12 @@ or scrub the timeline to see how the compliance ellipsoid changes.
 </td>
 </tr>
 <tr>
-<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/spray-painting/"><img src="docs/previews/spray-painting.webp" alt="UR5 spray painting a curved car door on a paint stand"></a></td>
+<td width="42%" valign="top"><a href="https://demos.vegam.fyi/spray-painting/"><img src="docs/previews/spray-painting.webp" alt="UR5 spray painting a curved car door on a paint stand"></a></td>
 <td valign="top">
 
 ### Spray painting
 
-[Spray paint a car door](https://hashb.github.io/vegam-demos/spray-painting/) with
+[Spray paint a car door](https://demos.vegam.fyi/spray-painting/) with
 a UR5. Compare joint limits alone with a tool-frame speed limit across
 the door and a nozzle jerk limit through the turns. The valve opens and closes
 at the planned times when the nozzle crosses the edges of the spray area.
@@ -210,12 +211,12 @@ model estimates the coating thickness and shows where it meets the target.
 </td>
 </tr>
 <tr>
-<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/motion-control-filming/"><img src="docs/previews/motion-control-filming.webp" alt="Robot camera filming a strawberry splashing into milk"></a></td>
+<td width="42%" valign="top"><a href="https://demos.vegam.fyi/motion-control-filming/"><img src="docs/previews/motion-control-filming.webp" alt="Robot camera filming a strawberry splashing into milk"></a></td>
 <td valign="top">
 
 ### Motion-control filming
 
-[Film a strawberry splash](https://hashb.github.io/vegam-demos/motion-control-filming/)
+[Film a strawberry splash](https://demos.vegam.fyi/motion-control-filming/)
 with a UR5 camera rig. Compare **Cue-timed** (`duration` scaling to hit the
 selected splash cue), **Fastest sharp** (earliest feasible cue under image-space
 blur, angular rate, and tool jerk caps), and **Joints only** (unconstrained).
@@ -227,12 +228,12 @@ show camera blur and tool jerk against their limits.
 </td>
 </tr>
 <tr>
-<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/robot-drawing/"><img src="docs/previews/robot-drawing.webp" alt="UR5 drawing a portrait on a tilted drafting easel"></a></td>
+<td width="42%" valign="top"><a href="https://demos.vegam.fyi/robot-drawing/"><img src="docs/previews/robot-drawing.webp" alt="UR5 drawing a portrait on a tilted drafting easel"></a></td>
 <td valign="top">
 
 ### Robot drawing
 
-[Draw a portrait, sketch, or uploaded photo](https://hashb.github.io/vegam-demos/robot-drawing/)
+[Draw a portrait, sketch, or uploaded photo](https://demos.vegam.fyi/robot-drawing/)
 with a UR5 on a tilted easel. Sketch directly in the browser or upload an
 image (client-side Sobel edge detection traces it into vector strokes).
 
@@ -245,12 +246,12 @@ uneven motion shows up directly on the board.
 </td>
 </tr>
 <tr>
-<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/hole-drilling/"><img src="docs/previews/hole-drilling.webp" alt="UR5 drilling rivet holes in a curved aircraft fuselage skin"></a></td>
+<td width="42%" valign="top"><a href="https://demos.vegam.fyi/hole-drilling/"><img src="docs/previews/hole-drilling.webp" alt="UR5 drilling rivet holes in a curved aircraft fuselage skin"></a></td>
 <td valign="top">
 
 ### Hole drilling
 
-[Drill a rivet grid](https://hashb.github.io/vegam-demos/hole-drilling/)
+[Drill a rivet grid](https://demos.vegam.fyi/hole-drilling/)
 across a curved aircraft fuselage skin with a UR5. Tool-frame velocity limits
 hold a steady plunge feed along the changing surface normal with minimal
 lateral motion, while the process wrench extension enforces
@@ -263,12 +264,12 @@ time and peak joint torque during plunges.
 </td>
 </tr>
 <tr>
-<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/two-robot-sync/"><img src="docs/previews/two-robot-sync.webp" alt="Two UR5 arms transferring a rigid composite panel together"></a></td>
+<td width="42%" valign="top"><a href="https://demos.vegam.fyi/two-robot-sync/"><img src="docs/previews/two-robot-sync.webp" alt="Two UR5 arms transferring a rigid composite panel together"></a></td>
 <td valign="top">
 
 ### Two-robot sync
 
-[Carry a rigid composite panel with two UR5 arms](https://hashb.github.io/vegam-demos/two-robot-sync/)
+[Carry a rigid composite panel with two UR5 arms](https://demos.vegam.fyi/two-robot-sync/)
 over a center fixture. Compare four coordination strategies:
 
 - **Coupled 12-DOF**: one 12-joint blended path so both arms share `s(t)` continuously.
@@ -305,7 +306,7 @@ python3 -m http.server                     # then open http://localhost:8000/
 
 ## Credits and licenses
 
-- The [benchmark suite](benchmarks/) uses the [Apache 2.0 license](benchmarks/LICENSE).
+- The [benchmark suite](benchmarks/) uses the repository's [MIT license](LICENSE) with [attribution](benchmarks/NOTICE).
 - Windshield from the National Crash Analysis Center at George Washington
   University via [NHTSA](https://www.nhtsa.gov/crash-simulation-vehicle-models).
   Gearbox built with [bd_warehouse](https://github.com/gumyr/bd_warehouse)
