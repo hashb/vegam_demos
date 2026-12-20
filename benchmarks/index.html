@@ -139,7 +139,11 @@
       <h2>Compute time vs. motion duration</h2>
       <p class="lead" id="tradeText"></p>
       <div class="panel padded">
-        <div class="row wrap"><h3 id="tradeTitle">Grid sweep</h3><div id="engines" class="legend"></div></div>
+        <div class="row wrap">
+          <h3 id="tradeTitle">Grid sweep</h3>
+          <label>Parameterizer<select id="tradeOutput"><option value="cubic">Cubic spline</option><option value="constant">Constant acceleration</option></select></label>
+        </div>
+        <div id="engines" class="legend"></div>
         <div id="scatter" class="plot"></div>
         <p class="note" id="inspection" aria-live="polite"></p>
       </div>

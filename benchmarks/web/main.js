@@ -142,7 +142,12 @@ $('move').onchange = $('solver').onchange = waypointSlider.oninput = run;
 function recorded() {
   if (timings) comparison(timings, grids[$('grid').value]);
 }
-$('output').onchange = recorded;
+const outputs = [$('output'), $('tradeOutput')];
+function setOutput(value) {
+  for (const select of outputs) select.value = value;
+  recorded();
+}
+for (const select of outputs) select.onchange = () => setOutput(select.value);
 new ResizeObserver(recorded).observe($('scatter'));
 const sliders = [$('grid'), $('recordGrid')];
 function setGrid(value) {
