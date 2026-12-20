@@ -12,7 +12,7 @@ copy is given), and writes tests/fixtures/ur5e_dynamics.json:
 - `samples`: random (q, qd, qdd) with Pinocchio's RNEA torques, without and
   with a payload on tool0, and the mass matrix (CRBA).
 
-Needs `pip install pin` (Pinocchio 3).
+Needs `uv pip install pin` (Pinocchio 3).
 """
 
 import json
@@ -84,7 +84,7 @@ def main():
     if len(sys.argv) > 1:
         urdf = Path(sys.argv[1]).read_text()
     else:
-        url = f"https://raw.githubusercontent.com/hashb/vegam-topp3-dev/{revision}/examples/ur5e/ur5e.urdf"
+        url = f"https://raw.githubusercontent.com/hashb/vegam/{revision}/examples/ur5e/ur5e.urdf"
         urdf = urllib.request.urlopen(url).read().decode()
 
     model = pin.buildModelFromXML(urdf)
@@ -120,7 +120,7 @@ def main():
         })  # fmt: skip
 
     out = {
-        "source": f"hashb/vegam-topp3-dev {revision} examples/ur5e/ur5e.urdf",
+        "source": f"hashb/vegam {revision} examples/ur5e/ur5e.urdf",
         "generator": f"tests/fixtures/make_dynamics_fixtures.py, Pinocchio {pin.__version__}",
         "tip": TIP,
         "gravity": model.gravity.linear.tolist(),

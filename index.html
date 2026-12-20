@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Robot motion demos · vegam</title>
-  <meta name="description" content="Explore vegam motion planning with interactive 3D robot demos for adhesive dispensing, bin picking, palletizing, arc welding, fly-by inspection, machine tending, lab transport, robot milling, spray painting, motion-control filming, robot drawing, hole drilling and two-robot synchronization.">
+  <meta name="description" content="Explore vegam time-optimal path parameterization with interactive 3D robot demos for adhesive dispensing, bin picking, palletizing, arc welding, fly-by inspection, machine tending, lab transport, robot milling, spray painting, motion-control filming, robot drawing, hole drilling and two-robot synchronization.">
   <script src="theme.js"></script>
   <link rel="stylesheet" href="theme.css">
   <link rel="canonical" href="https://demos.vegam.fyi/">
@@ -13,7 +13,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="vegam demos">
   <meta property="og:title" content="Robot motion demos · vegam">
-  <meta property="og:description" content="Explore vegam motion planning with interactive 3D robot demos for adhesive dispensing, bin picking, palletizing, arc welding, fly-by inspection, machine tending, lab transport, robot milling, spray painting, motion-control filming, robot drawing, hole drilling and two-robot synchronization.">
+  <meta property="og:description" content="Explore vegam time-optimal path parameterization with interactive 3D robot demos for adhesive dispensing, bin picking, palletizing, arc welding, fly-by inspection, machine tending, lab transport, robot milling, spray painting, motion-control filming, robot drawing, hole drilling and two-robot synchronization.">
   <meta property="og:url" content="https://demos.vegam.fyi/">
   <meta property="og:image" content="https://demos.vegam.fyi/docs/og/index.png">
   <meta property="og:image:width" content="1200">
@@ -74,7 +74,7 @@
       .intro p { font-size:16px }
     }
     @media (max-width:500px) {
-      nav a span { display:none }
+      nav a:not(.brand) span { display:none }
       nav { gap:22px }
       main,nav { width:90% }
     }
@@ -90,16 +90,16 @@
   </svg>
   <header>
     <nav aria-label="Main">
-      <span class="brand"><span class="vegam-logo" role="img" aria-label="vegam"></span></span>
+      <a class="brand" href="https://vegam.fyi/" aria-label="vegam home"><span class="vegam-logo" role="img" aria-label="vegam"></span></a>
       <a href="benchmarks/" aria-label="Benchmarks">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></svg>
         <span>Benchmarks</span>
       </a>
-      <a href="https://hashb.github.io/vegam-topp3-dev/" aria-label="Documentation">
+      <a href="https://docs.vegam.fyi/" aria-label="Documentation">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg>
         <span>Documentation</span>
       </a>
-      <a href="https://github.com/hashb/vegam-demos" aria-label="GitHub">
+      <a href="https://github.com/hashb/vegam_demos" aria-label="GitHub">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 22v-3.5c-4.5 1.5-5-2-7-2.5M15 22v-3.5c0-1-.2-1.8-.8-2.3 3.8-.4 6.8-1.9 6.8-6.6 0-1.4-.5-2.5-1.4-3.5.2-1 .2-2.3-.3-3.6-1.5 0-3 .8-4 1.5a14 14 0 0 0-6.6 0c-1-.7-2.5-1.5-4-1.5-.5 1.3-.5 2.6-.3 3.6A5 5 0 0 0 3 9.6c0 4.7 3 6.2 6.8 6.6-.6.5-.8 1.3-.8 2.3"/></svg>
         <span>GitHub</span>
       </a>
@@ -231,7 +231,7 @@
         </div>
       </a>
       <a class="card" href="benchmarks/">
-        <img width="500" height="350" src="docs/previews/benchmarks.svg" alt="At 321 points, vegam produces constant-acceleration output 14.57 times faster than TOPPRA Python">
+        <img width="500" height="350" src="docs/previews/benchmarks.svg" alt="At 321 points, vegam v0.0.2 produces constant-acceleration output 14.83 times faster than TOPPRA Python">
         <div class="description">
           <h2>Trajectory benchmarks <svg aria-hidden="true"><use href="#arrow"/></svg></h2>
           <p>Replay a move with live joint traces. Change the grid size to compare four engines and see how TOPPRA3 limits jerk.</p>

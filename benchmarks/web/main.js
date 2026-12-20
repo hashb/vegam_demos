@@ -79,7 +79,8 @@ let worker;
 
 function showReplay(result) {
   samples = result;
-  $('status').textContent = samples.waypointTimes ? 'Live WASM · Experimental' : 'Live WASM';
+  const ver = solver.version ? ' v' + solver.version() : '';
+  $('status').textContent = samples.waypointTimes ? `Live WASM${ver} · Experimental` : `Live WASM${ver}`;
   $('status').classList.add('live');
   $('solve').textContent = samples.ms.toFixed(2) + ' ms';
   $('duration').textContent = samples.duration.toFixed(3) + ' s';
@@ -115,7 +116,7 @@ function run() {
   try {
     if (waypoint) {
       $('liveNote').textContent = 'Experimental · Waypoint Solver chooses the path between ' + count +
-        ' poses with fixed joint limits of π rad/s, 15 rad/s² and 200 rad/s³. Vertical guides mark arrivals.';
+        ' poses with fixed joint limits of π rad/s, 15 rad/s² and 200 rad/s³. Vertical guides mark arrivals. Capped at 11 waypoints (larger counts currently fail smoothing in v0.0.2).';
       worker = new Worker(new URL('./waypoint-worker.js', import.meta.url), {type: 'module'});
       worker.onmessage = ({data}) => {
         worker.terminate();

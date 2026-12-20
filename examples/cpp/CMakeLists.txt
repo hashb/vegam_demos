@@ -5,9 +5,8 @@
 #   ./build/examples/palletizing
 #
 # vegam is fetched at the revision the demos' WebAssembly module is built from
-# (VEGAM_REVISION in ext/CMakeLists.txt). The repository is private: to build
-# from a local checkout instead, add
-# -DFETCHCONTENT_SOURCE_DIR_VEGAM=/path/to/vegam (at that revision).
+# (VEGAM_REVISION in ext/CMakeLists.txt). To build from a local checkout
+# instead, add -DFETCHCONTENT_SOURCE_DIR_VEGAM=/path/to/vegam (at that revision).
 cmake_minimum_required(VERSION 3.16)
 project(vegam_demo_examples LANGUAGES CXX)
 
@@ -21,7 +20,7 @@ set(EXT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../ext)
 file(READ ${EXT_DIR}/CMakeLists.txt EXT_CMAKE)
 string(REGEX MATCH "set\\(VEGAM_REVISION ([0-9a-f]+)" _ "${EXT_CMAKE}")
 set(VEGAM_REVISION ${CMAKE_MATCH_1} CACHE STRING "vegam revision (default: the one ext/ is pinned to)")
-set(VEGAM_REPOSITORY https://github.com/hashb/vegam-topp3-dev.git CACHE STRING "vegam Git repository")
+set(VEGAM_REPOSITORY https://github.com/hashb/vegam.git CACHE STRING "vegam Git repository")
 
 set(VEGAM_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(VEGAM_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)

@@ -1,6 +1,6 @@
 # vegam benchmarks
 
-The [interactive gallery page](https://hashb.github.io/vegam-demos/benchmarks/)
+The [interactive gallery page](https://demos.vegam.fyi/benchmarks/)
 loads the recorded [engine timings](ur5e/results/m4-max/scaling.csv) and
 [scene summaries](results/m4-max/scene_retiming/summary.csv) directly.
 To preview it locally, serve the repository root over HTTP and open `/benchmarks/`.
@@ -26,15 +26,14 @@ published M4 Max data stays untouched. Timings will vary by machine.
 | `make bench-plots` | Redraw all seven plots from the published CSVs | `plots/` |
 
 On a system with Bash, **redrawing plots** requires only Make and [uv](https://docs.astral.sh/uv/).
-**Collecting timings** also needs Git, curl, tar, CMake, a C++17 compiler
-and read access to [vegam](https://github.com/hashb/vegam-topp3-dev).
+**Collecting timings** also needs Git, curl, tar, CMake, a C++17 compiler,
+and network access (or local checkouts of [vegam](https://github.com/hashb/vegam) and TOPPRA).
 Without Make, run `bash scripts/bench.sh` with `all`, `quick`, `ur5e` or `plots`.
 
 The [script](../scripts/bench.sh) exports the pinned commits from sibling
-Git repositories `../vegam-topp3-dev` and `../toppra` when available. Set
+Git repositories `../vegam` and `../toppra` when available. Set
 `VEGAM_SOURCE_DIR` or `TOPPRA_SOURCE_DIR` to use other local clones. Missing
-commits are fetched from GitHub over SSH for private vegam and HTTPS for
-TOPPRA. No checkout is switched or edited. The script provisions Python 3.12,
+commits are fetched from GitHub over HTTPS. No checkout is switched or edited. The script provisions Python 3.12,
 Eigen 3.4.0, the [two C++ builds](ur5e/#reproduce) and, for the full and
 quick runs, VAMP 0.6.4 with the UR5 scene data.
 
@@ -50,8 +49,9 @@ TOPPRA uses constant acceleration with enforcement off. TOPPRA3 adds a
 recorded charts compare the four second-order implementations end to end.
 
 The experimental **Waypoint Solver** runs in a worker using the same WASM
-module. Its slider picks 5, 9, 11 (default), 21 or all 41 evenly spaced input
-poses. It chooses both the motion between poses and their timing. The joint
+module. Its slider picks 5, 9, or 11 (default) evenly spaced input poses
+(capped at 11 because larger counts currently fail smoothing in v0.0.2). It
+chooses both the motion between poses and their timing. The joint
 limits are fixed at π rad/s, 15 rad/s² and 200 rad/s³ throughout the move,
 without the reduced approach and departure limits of the grid-based runs.
 The jerk plot shows the sampled, piecewise constant values as steps.
@@ -168,4 +168,4 @@ on velocity, acceleration and any enabled torque limits. The CSV's
 differences across acceleration jumps depend on the diagnostic sampling
 resolution. The default is 4,001 evenly spaced checks per trajectory.
 
-The suite uses [Apache 2.0](LICENSE) with [attribution](NOTICE).
+The suite uses the repository's [MIT license](../LICENSE) with [attribution](NOTICE).

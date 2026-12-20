@@ -9,9 +9,9 @@
 # vegam.{js,wasm} is built from ext/ (vegam's bindings plus the extensions of
 # the demos) against vegam at the revision pinned in ext/CMakeLists.txt
 # (VEGAM_REVISION). Without an argument CMake fetches that revision from
-# GitHub. While vegam is private, pass a local checkout of
-# hashb/vegam-topp3-dev instead: the pinned revision is exported from it with
-# `git archive`, whatever is checked out there.
+# GitHub. Pass an optional local checkout of hashb/vegam to export the pinned
+# revision from it with `git archive` without downloading, whatever is checked
+# out there.
 #
 # Set VAMP=0 to rebuild vegam only. VAMP_REF selects the VAMP revision.
 set -euo pipefail
@@ -38,7 +38,7 @@ eigen_installer="$work/install_eigen.sh"
 if [ $# -ge 1 ]; then
   cp "$work/vegam-src/tools/install_eigen.sh" "$eigen_installer"
 else
-  curl -fsSL "https://raw.githubusercontent.com/hashb/vegam-topp3-dev/$vegam_rev/tools/install_eigen.sh" -o "$eigen_installer"
+  curl -fsSL "https://raw.githubusercontent.com/hashb/vegam/$vegam_rev/tools/install_eigen.sh" -o "$eigen_installer"
 fi
 bash "$eigen_installer" "$work/eigen" 3.4.0
 
