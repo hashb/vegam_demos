@@ -31,7 +31,7 @@ int main() {
   for (const json& zone : data["zones"])
     if (zone["kind"] == "weld") s0 = zone["s0"], s1 = zone["s1"];
 
-  const Vector velocity = (Vector(6) << 3.4, 3.05, 3.14, 6.28, 6.28, 9.6).finished();  // FANUC M-20iA
+  const Vector velocity = (Vector(6) << 3.43, 3.31, 3.66, 7.15, 7.15, 10.6).finished();  // Motoman MA2010
   const Vector acceleration = (Vector(6) << 7, 7, 8, 18, 18, 25).finished();
   const Vector jerk = (Vector(6) << 50, 50, 60, 150, 150, 220).finished();
   const double travel = 0.012;    // m/s along the seam with the arc on

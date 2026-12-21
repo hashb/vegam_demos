@@ -93,7 +93,7 @@ stack, and raised until clear.
 
 ### Arc welding
 
-[`arc-welding/`](arc-welding/): a FANUC M-20iA welds five fillet seams on a
+[`arc-welding/`](arc-welding/): a Yaskawa Motoman MA2010 welds five fillet seams on a
 bracket in one blended plan, with air moves between the seams. The arc comes
 on at a fixed travel speed, and `trajectory.timeAtPathPosition` gives the arc
 on and off times. Three ways to cap the travel speed:
@@ -313,8 +313,8 @@ python3 -m http.server                     # then open http://localhost:8000/
   components. See [assets/workpieces](assets/workpieces/README.md).
 - KUKA KR 210 L150 from [ROS-Industrial kuka_experimental](https://github.com/ros-industrial/kuka_experimental/tree/8d9292b04a22628b1b78d989e2ddd3abb913bf92/kuka_kr210_support)
   (BSD). See [assets/kr210l150](assets/kr210l150/README.md).
-- FANUC M-20iA from [ROS-Industrial fanuc](https://github.com/ros-industrial/fanuc/tree/d8f42bd73584b255df87098395512538882caea1/fanuc_m20ia_support)
-  (BSD). See [assets/m20ia](assets/m20ia/README.md).
+- Yaskawa Motoman MA2010 from [ROS-Industrial motoman](https://github.com/ros-industrial/motoman/tree/846fbbc57c60223f12bf4795ea6404982d57709e/motoman_ma2010_support)
+  (BSD-3-Clause). See [assets/ma2010](assets/ma2010/README.md).
 - UR5 from [ros-industrial/universal_robot](https://github.com/ros-industrial/universal_robot)
   (BSD), as packaged in VAMP.
 - Items from the [YCB Object and Model Set](https://www.ycbbenchmarks.com/)
