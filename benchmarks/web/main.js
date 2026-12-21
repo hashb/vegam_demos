@@ -116,7 +116,7 @@ function run() {
   try {
     if (waypoint) {
       $('liveNote').textContent = 'Experimental · Waypoint Solver chooses the path between ' + count +
-        ' poses with fixed joint limits of π rad/s, 15 rad/s² and 200 rad/s³. Vertical guides mark arrivals. Capped at 11 waypoints (larger counts currently fail smoothing in v0.0.3).';
+        ' poses with fixed joint limits of π rad/s, 15 rad/s² and 200 rad/s³. Vertical guides mark arrivals. Capped at 21 waypoints (41 currently fails smoothing on Reach and Short in v0.0.4).';
       worker = new Worker(new URL('./waypoint-worker.js', import.meta.url), {type: 'module'});
       worker.onmessage = ({data}) => {
         worker.terminate();

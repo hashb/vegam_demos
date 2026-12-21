@@ -7,7 +7,7 @@ it whenever `ext/` or `VEGAM_REVISION` changes.
 
 | Module | Source | Revision |
 |---|---|---|
-| `vegam/vegam.js`, `vegam/vegam.wasm` | [hashb/vegam](https://github.com/hashb/vegam), unchanged, with its `bindings/wasm.cpp`, plus the extensions in [`ext/`](../ext/) (`module.cpp`, `robot_model.hpp`, `suction_grip.hpp`, `tool_frame.hpp`, `image_velocity.hpp`, `tray_friction.hpp`, `tool_deflection.hpp`, `process_wrench.hpp`, `shim.js`) | vegam `v0.0.3` (`6a209678338a1d10a1f242a375d5e2da9766b7ef`); `ext/` as committed with this module |
+| `vegam/vegam.js`, `vegam/vegam.wasm` | [hashb/vegam](https://github.com/hashb/vegam), unchanged, with its `bindings/wasm.cpp`, plus the extensions in [`ext/`](../ext/) (`module.cpp`, `robot_model.hpp`, `suction_grip.hpp`, `tool_frame.hpp`, `image_velocity.hpp`, `tray_friction.hpp`, `tool_deflection.hpp`, `process_wrench.hpp`, `shim.js`) | vegam `v0.0.4` (`6eaf7eaa51fb54a71ab8d612c825c925afa00ef8`); `ext/` as committed with this module |
 | `vamp/ur5_wasm.js`, `vamp/ur5_wasm.wasm` | [KavrakiLab/vamp](https://github.com/KavrakiLab/vamp) (Apache-2.0), its own WebAssembly bindings, UR5 only, built for web + worker + Node | `7a5052da0565ac17825af217ea82978ad46b28f6` |
 
 Both are ES modules: `import createVegam from './vegam/vegam.js'`, then

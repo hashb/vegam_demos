@@ -141,6 +141,7 @@ html:has(#studyViewer[open]) { overflow:hidden }
 #studyViewer:has(.zoomed) #zoomPlus { display:none }
 footer { gap:12px 24px; font-size:14px; padding:34px 0 50px }
 footer a:first-child { margin-right:auto }
+footer .copyright { color:var(--muted) }
 #solver { field-sizing:content }
 .live-panel:has(option[value=waypoint]:checked) .trace:last-child svg { height:130px }
 .live-panel:has(#play:disabled) .signals { opacity:.45; pointer-events:none }

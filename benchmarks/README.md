@@ -49,8 +49,8 @@ TOPPRA uses constant acceleration with enforcement off. TOPPRA3 adds a
 recorded charts compare the four second-order implementations end to end.
 
 The experimental **Waypoint Solver** runs in a worker using the same WASM
-module. Its slider picks 5, 9, or 11 (default) evenly spaced input poses
-(capped at 11 because larger counts currently fail smoothing in v0.0.3). It
+module. Its slider picks 5, 9, 11 (default), or 21 evenly spaced input poses
+(capped at 21 because 41 waypoints currently fails smoothing on Reach and Short in v0.0.4). It
 chooses both the motion between poses and their timing. The joint
 limits are fixed at π rad/s, 15 rad/s² and 200 rad/s³ throughout the move,
 without the reduced approach and departure limits of the grid-based runs.
