@@ -317,7 +317,7 @@ const L = VERT ? {
           box: [90, 990, 640, 1240], axis: 26, legend: [[90, 1350], [90, 1416]], lsize: 38 },
   speed: { big: 900, bsize: 240, sub: ['median compute time', 'for a UR5e move'], suby: 1010, slh: 66, ssize: 54,
            blue: ['Fastest of four TOPP-RA engines', 'at every grid size tested.'], bluey: 1200, blh: 58, blsize: 44,
-           foot: ['vegam v0.0.2 benchmark on an Apple M4 Max:', '3 blended UR5e moves, 41 waypoints, 321 grid points,',
+           foot: ['vegam v0.0.3 benchmark on an Apple M4 Max:', '3 blended UR5e moves, 41 waypoints, 321 grid points,',
                   'constant-acceleration output, median of 60 runs,', 'vs TOPPRA Python and two TOPPRA C++ builds.'], footy: 1640, flh: 38, fsize: 27 },
   mont: { y: 1650, lh: 72, a: ['C++17  ·  Python  ·  Rust', 'WebAssembly  ·  ROS 2'], asize: 52, b: ['Open source. Every feature', 'free for commercial use.'], bsize: 58 },
   end: { logo: [540, 640, 860], tag: 850, tsize: 76, box: [540 - 410, 950, 820, 200], cmd: [1030, 1112], csize: 52, cx: -360, ctx: -312,
@@ -331,7 +331,7 @@ const L = VERT ? {
           box: [250, 1670, 350, 850], axis: 24, legend: [[250, 945], [900, 945]], lsize: 32 },
   speed: { big: 545, bsize: 290, sub: ['median compute time for a UR5e move'], suby: 650, slh: 0, ssize: 52,
            blue: ['Fastest of four TOPP-RA engines at every grid size tested.'], bluey: 730, blh: 0, blsize: 44,
-           foot: ['vegam v0.0.2 benchmark on an Apple M4 Max: 3 blended UR5e moves, 41 waypoints, 321 grid points,',
+           foot: ['vegam v0.0.3 benchmark on an Apple M4 Max: 3 blended UR5e moves, 41 waypoints, 321 grid points,',
                   'constant-acceleration output, median of 60 runs, vs TOPPRA Python and two TOPPRA C++ builds.'], footy: 975, flh: 36, fsize: 24 },
   mont: { y: 960, lh: 0, a: ['C++17  ·  Python  ·  Rust  ·  WebAssembly  ·  ROS 2'], asize: 48, b: ['Open source. Every feature free for commercial use.'], bsize: 54 },
   end: { logo: [960, 330, 840], tag: 515, tsize: 70, box: [960 - 380, 585, 760, 175], cmd: [655, 725], csize: 46, cx: -335, ctx: -290,
@@ -455,7 +455,7 @@ shot(21.6, 24.0, {
   text(t) {
     const o = L.speed;
     const out = seg(t, 2.25, 2.4);
-    text('0.22 ms', W / 2, o.big, { size: o.bsize, weight: 800, ls: -0.05, max: W - 100, alpha: eo(seg(t, 0.12, 0.27)) * (1 - out), blur: (1 - eo(seg(t, 0.12, 0.32))) * 20 });
+    text('0.24 ms', W / 2, o.big, { size: o.bsize, weight: 800, ls: -0.05, max: W - 100, alpha: eo(seg(t, 0.12, 0.27)) * (1 - out), blur: (1 - eo(seg(t, 0.12, 0.32))) * 20 });
     lines(o.sub, W / 2, o.suby, o.slh, t, 0.35, 0.75, out, { size: o.ssize, weight: 500, color: DIM });
     lines(o.blue, W / 2, o.bluey, o.blh, t, 0.6, 1.0, out, { size: o.blsize, weight: 600, color: BLUE });
     lines(o.foot, W / 2, o.footy, o.flh, t, 0.8, 1.15, out, { size: o.fsize, weight: 500, color: 'rgba(214,219,229,.85)', ls: 0 });

@@ -15,14 +15,14 @@ for Cross across all four libraries.
 
 | Library | Preprocessing (ms) | Solving (ms) | Construction (ms) | Sampling (ms) | Total (ms) | Duration (s) |
 |---|---:|---:|---:|---:|---:|---:|
-| vegam | 0.102 | 0.168 | 0.014 | 0.014 | **0.297** | 1.779 |
-| TOPPRA Python | 0.387 | 2.257 | 0.245 | 0.023 | 2.915 | 1.779 |
-| TOPPRA C++ | 0.198 | 0.230 | 20.639 | 0.091 | 21.169 | 1.779 |
-| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.102 | 0.229 | 0.038 | 0.046 | 0.416 | 1.779 |
+| vegam | 0.101 | 0.162 | 0.014 | 0.013 | **0.289** | 1.779 |
+| TOPPRA Python | 0.397 | 2.147 | 0.240 | 0.023 | 2.803 | 1.779 |
+| TOPPRA C++ | 0.190 | 0.218 | 20.517 | 0.095 | 21.006 | 1.779 |
+| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.097 | 0.217 | 0.036 | 0.044 | 0.394 | 1.779 |
 
 The largest difference comes from constructing the cubic. At 801 grid points,
-the baseline and patched C++ builds took 0.539 ms and 0.527 ms to compute
-path speeds. Fitting the output spline took **288.077 ms vs 0.087 ms**.
+the baseline and patched C++ builds took 0.534 ms and 0.523 ms to compute
+path speeds. Fitting the output spline took **287.088 ms vs 0.088 ms**.
 The [patch](https://github.com/hashb/toppra/pull/5) replaces repeated
 dense factorizations with one tridiagonal solve across joints and uses Horner's
 method for evaluation.
@@ -33,10 +33,10 @@ method for evaluation.
 
 | Library at 321 points | Preprocessing (ms) | Solving (ms) | Construction (ms) | Sampling (ms) | Total (ms) | Duration (s) |
 |---|---:|---:|---:|---:|---:|---:|
-| vegam | 0.060 | 0.144 | 0.002 | 0.013 | **0.219** | 1.779 |
-| TOPPRA Python | 0.300 | 2.245 | 0.157 | 0.549 | 3.251 | 1.779 |
-| TOPPRA C++ | 0.174 | 0.216 | 0.003 | 0.078 | 0.471 | 1.779 |
-| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.074 | 0.214 | 0.003 | 0.043 | 0.336 | 1.779 |
+| vegam | 0.072 | 0.153 | 0.002 | 0.014 | **0.239** | 1.779 |
+| TOPPRA Python | 0.334 | 2.213 | 0.159 | 0.555 | 3.271 | 1.779 |
+| TOPPRA C++ | 0.185 | 0.221 | 0.003 | 0.078 | 0.482 | 1.779 |
+| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.080 | 0.215 | 0.003 | 0.044 | 0.339 | 1.779 |
 
 ## Reading the results
 
@@ -124,13 +124,13 @@ summaries and both plots to `build/bench/results/ur5e/`. Use `make bench`
 to include all five other studies or `make bench-plots` to redraw the
 published plots from the CSVs.
 
-The [build script](../../scripts/bench.sh) pins vegam at `v0.0.2` (`7090cc7`) and
+The [build script](../../scripts/bench.sh) pins vegam at `v0.0.3` (`6a20967`) and
 builds both C++ variants in isolation. The baseline uses the
 [trajectory bindings](https://github.com/hashb/toppra/pull/4) at `7a7bbca`.
 [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) at `125d6fc`
 adds the spline changes on top of those bindings.
 
-The recorded run used an Apple M4 Max, macOS 27.2.1 arm64, CPython 3.12.13,
+The recorded run used an Apple M4 Max, macOS 27.3 arm64, CPython 3.12.13,
 Apple Clang 21, Eigen 3.4.0 and C++17 Release builds with `-O3 -DNDEBUG`.
 The runner sets BLAS and OpenMP thread limits to one.
 

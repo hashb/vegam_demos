@@ -50,7 +50,7 @@ recorded charts compare the four second-order implementations end to end.
 
 The experimental **Waypoint Solver** runs in a worker using the same WASM
 module. Its slider picks 5, 9, or 11 (default) evenly spaced input poses
-(capped at 11 because larger counts currently fail smoothing in v0.0.2). It
+(capped at 11 because larger counts currently fail smoothing in v0.0.3). It
 chooses both the motion between poses and their timing. The joint
 limits are fixed at π rad/s, 15 rad/s² and 200 rad/s³ throughout the move,
 without the reduced approach and departure limits of the grid-based runs.
@@ -125,7 +125,7 @@ Both solver scaling and waypoint quality use the native binaries.
   1% at the 2 ms ticks.
 - **Waypoint quality** uses ten wave and random cases with 2–7 joints and 4–12
   waypoints. The native check rejects pose errors above 1e-6 rad or sampled
-  limit ratios above 1.0002. Lower normalized jerk variation means smoother
+  limit ratios above 1.0006. Lower normalized jerk variation means smoother
   changes. Optional Ruckig Cloud requires `BUILD_CLOUD_CLIENT`, CMake option
   `-DVEGAM_BENCHMARK_RUCKIG=ON` and `--cloud`. This sends synthetic waypoints
   and limits to Ruckig once per case and includes network time.

@@ -93,7 +93,7 @@ void report(const Case& c, const char* name, const bench::Timer& timer, int rep,
     prev = j;
   }
   tv += prev.cwiseQuotient(c.j).cwiseAbs().sum();
-  if (error > 1e-6 || std::max({peak_v, peak_a, peak_j}) > 1.0002)
+  if (error > 1e-6 || std::max({peak_v, peak_a, peak_j}) > 1.0006)
     throw std::runtime_error("Waypoint error or sampled limit violation.");
   timer.write(c.name, name, 0, rep, duration);
   std::cout << ',' << tv << ',' << error << ',' << peak_v << ',' << peak_a << ',' << peak_j

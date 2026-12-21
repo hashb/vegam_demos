@@ -57,12 +57,12 @@ versions pinned in `package.json`, and requests to any other host are dropped.
 
 - Copy: [vegam.fyi](https://vegam.fyi/) and the
   [vegam README](https://github.com/hashb/vegam).
-- "0.22 ms": the median compute time of vegam v0.0.2 for a UR5e move in
+- "0.24 ms": the median compute time of vegam v0.0.3 for a UR5e move in
   [benchmarks/ur5e](../benchmarks/ur5e/) (constant-acceleration output,
   321 grid points, 60 trials, Apple M4 Max). "Fastest of four TOPP-RA
   engines at every grid size tested" is that benchmark's summary. The
   conditions are on screen.
 - The acceleration plot: `accel.py` times the README example path with
-  pyvegam 0.0.2, without and with a joint jerk limit, and writes
+  pyvegam 0.0.3, without and with a joint jerk limit, and writes
   `accel.json`. The jerk-limited move is longer (1.90 s against 1.70 s), and
   the plot's time axis shows that.

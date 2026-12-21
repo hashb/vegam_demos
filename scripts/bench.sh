@@ -59,7 +59,7 @@ export_source() {
   touch "$dest/.exported"
 }
 
-vegam_rev=7090cc7481afdef49c80e122f1549f364fbd81a8  # v0.0.2
+vegam_rev=6a209678338a1d10a1f242a375d5e2da9766b7ef  # v0.0.3
 stock_rev=7a7bbcaa1a47c324964d4f013a1e21642edc9eac
 patched_rev=125d6fcca23a46d68b2a3cbb16f407325c8a5f38
 vamp_rev=7a5052da0565ac17825af217ea82978ad46b28f6
