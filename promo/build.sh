@@ -38,10 +38,10 @@ build() {  # suffix shots-file size query output
   local foot="$BUILD/footage$sfx" frames="$BUILD/frames$sfx"
   mkdir -p "$foot" "$frames"
   # 1. Footage: 5 s per demo at 30 fps, full screen, dark theme, with a slow camera move.
-  grep -v '^#' "$HERE/$shots" | while read -r demo warm orbit dolly; do
+  grep -v '^#' "$HERE/$shots" | while read -r demo warm orbit dolly turn zoom; do
     [ -z "$demo" ] && continue
     [ -s "$foot/$demo/f00149.jpg" ] && continue
-    echo "node '$HERE/record.mjs' http://127.0.0.1:$PORT/$demo/ '$foot/$demo' --warm $warm --orbit $orbit --dolly $dolly $size"
+    echo "node '$HERE/record.mjs' http://127.0.0.1:$PORT/$demo/ '$foot/$demo' --warm $warm --orbit $orbit --dolly $dolly --turn ${turn:-0} --zoom ${zoom:-0} $size"
   done | xargs -P "$JOBS" -I{} sh -c '{}'
   # 2. Frames, split across JOBS browsers.
   local step=$(( (N + JOBS - 1) / JOBS ))

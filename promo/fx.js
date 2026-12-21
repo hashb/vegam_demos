@@ -207,8 +207,8 @@ const FOCUS = { 'adhesive-dispensing': [0.45, 0.45], 'arc-welding': [0.33, 0.45]
 // Vertical cut: portrait recordings are mostly framed by the pages themselves. VZOOM pushes in on small subjects.
 // VCROP demos have no usable portrait recording (the page's camera frames an empty view in a tall window),
 // so their landscape footage is cropped to the robot.
-const FOCUS_V = { 'arc-welding': [0.45, 0.42], 'robot-milling': [0.5, 0.45], 'adhesive-dispensing': [0.4, 0.45] };
-const VZOOM = { 'arc-welding': 1.35, 'robot-milling': 1.15, 'machine-tending': 1.1 };
+const FOCUS_V = { 'arc-welding': [0.5, 0.42], 'robot-milling': [0.5, 0.45], 'adhesive-dispensing': [0.48, 0.42] };
+const VZOOM = { 'arc-welding': 1.2, 'robot-milling': 1.15, 'machine-tending': 1.1 };
 const VCROP = new Set(['adhesive-dispensing']);
 const footUrl = (demo, f) => `build/${VERT && !VCROP.has(demo) ? 'footage-v' : 'footage'}/${demo}/f${String(Math.max(0, Math.min(FRAMES - 1, Math.round(f)))).padStart(5, '0')}.jpg`;
 let LOGO, ACCEL;

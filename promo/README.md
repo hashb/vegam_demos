@@ -25,7 +25,10 @@ Chromium other than the one `npm ci` installs.
 1. **Footage.** `record.mjs` opens each demo in `shots.txt` (`shots-v.txt`
    for the vertical cut, in a tall window), fills the window with the 3D view
    (`fullbleed.js`), and records 5 s at 30 fps while it drags the camera
-   slowly around the cell. The cut uses the first 4 s of each recording. The page's animation clock is stepped
+   slowly around the cell. The cut uses the first 4 s of each recording.
+   Each line of the shot list can also turn and zoom the camera before the
+   clip starts, which the vertical cut uses to fit each cell in a tall
+   frame. The page's animation clock is stepped
    one frame at a time, so the capture is smooth however slow WebGL is.
    Planning still runs in the page's workers in real time; the warm-up in
    `shots.txt` gives it time to finish.
