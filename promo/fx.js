@@ -1,13 +1,21 @@
 // vegam promo: a WebGL2 compositor. Every frame is a pure function of its index, so frames can render in any
-// order and in parallel. Footage frames come from build/footage/<demo>/fNNNNN.jpg (30 fps, from record.mjs).
-// window.renderFrame(i) draws frame i; render.mjs screenshots the canvas. The music (music.py) uses the same
-// 100 BPM grid: one bar is 2.4 s.
-const W = 1920, H = 1080, FPS = 30;
-const BEAT = 0.6, BAR = 2.4;            // 100 BPM, matches music.py
-const TOTAL = 14 * BAR;                 // 33.6 s
+// order and in parallel. Footage frames come from build/footage/<demo>/fNNNNN.jpg (30 fps, from record.mjs), or
+// build/footage-v/ for the vertical cut. window.renderFrame(i) draws frame i; render.mjs screenshots the canvas.
+//
+// URL parameters: ?v=1 renders the vertical 1080 x 1920 cut; ?bpm=N sets the tempo (default 84, as in music.py).
+// The timeline below is written in seconds at 100 BPM (one bar = 2.4 s) and stretched to the tempo, so text holds,
+// transitions and cuts stay on the music's beat. Footage still plays at its recorded speed.
+const QS = new URLSearchParams(location.search);
+const VERT = QS.get('v') === '1';
+const W = VERT ? 1080 : 1920, H = VERT ? 1920 : 1080, FPS = 30;
+const BPM = +(QS.get('bpm') || 84);
+const K = 100 / BPM;                    // real seconds per timeline second
+const BEAT = 0.6, BAR = 2.4;            // timeline units (100 BPM)
+const TOTAL = 14 * BAR;                 // 33.6 timeline s = 40 s at 84 BPM
 const BLUE = '#7fb0ff', ORANGE = '#e8875f', INK = '#f2f1ee', DIM = 'rgba(232,234,240,0.72)';
 
 const cv = document.getElementById('gl');
+cv.width = W; cv.height = H;
 const gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false, premultipliedAlpha: false });
 const tc = document.createElement('canvas'); tc.width = W; tc.height = H;
 const ctx = tc.getContext('2d');
@@ -27,9 +35,11 @@ const float ASPECT = ${(W / H).toFixed(6)};
 `;
 const FS = {
   clip: LIB + `
-uniform sampler2D uTex; uniform float uZoom, uExpo, uSat; uniform vec2 uPan;
+uniform sampler2D uTex; uniform float uZoom, uExpo, uSat, uSx; uniform vec2 uPan;
 void main(){
-  vec2 uv = (vUv-.5)/uZoom + .5 + uPan;
+  vec2 uv = (vUv-.5)/uZoom + .5;
+  uv.x = (uv.x-.5)*uSx + .5;                               // uSx < 1: a narrower crop of wider footage
+  uv += uPan;
   vec3 c = texture(uTex, uv).rgb;
   float l = dot(c, vec3(.2126,.7152,.0722));
   c = mix(vec3(l), c, uSat);
@@ -190,11 +200,17 @@ function img(url) {
   }
   return imgCache.get(url);
 }
-const FRAMES = 150;
+const FRAMES = 120;   // use the first 4 s of each recording; a shot that runs past it holds the last frame
 // Where the robot sits in each recording (x, y from the top-left), so zooms push in toward it.
 const FOCUS = { 'adhesive-dispensing': [0.45, 0.45], 'arc-welding': [0.33, 0.45], palletizing: [0.47, 0.42], 'robot-drawing': [0.42, 0.42],
   'spray-painting': [0.6, 0.4], 'machine-tending': [0.58, 0.45], 'robot-milling': [0.5, 0.45], 'hole-drilling': [0.52, 0.48], 'bin-picking': [0.38, 0.52], 'two-robot-sync': [0.47, 0.48] };
-const footUrl = (demo, f) => `build/footage/${demo}/f${String(Math.max(0, Math.min(FRAMES - 1, Math.round(f)))).padStart(5, '0')}.jpg`;
+// Vertical cut: portrait recordings are mostly framed by the pages themselves. VZOOM pushes in on small subjects.
+// VCROP demos have no usable portrait recording (the page's camera frames an empty view in a tall window),
+// so their landscape footage is cropped to the robot.
+const FOCUS_V = { 'arc-welding': [0.45, 0.42], 'robot-milling': [0.5, 0.45], 'adhesive-dispensing': [0.4, 0.45] };
+const VZOOM = { 'arc-welding': 1.35, 'robot-milling': 1.15, 'machine-tending': 1.1 };
+const VCROP = new Set(['adhesive-dispensing']);
+const footUrl = (demo, f) => `build/${VERT && !VCROP.has(demo) ? 'footage-v' : 'footage'}/${demo}/f${String(Math.max(0, Math.min(FRAMES - 1, Math.round(f)))).padStart(5, '0')}.jpg`;
 let LOGO, ACCEL;
 
 // ---------------------------------------------------------------- easing & text helpers
@@ -205,9 +221,12 @@ const smoother = (p) => { p = clamp(p); return p * p * p * (p * (p * 6 - 15) + 1
 const pulse = (t, at, k = 10) => (t >= at ? Math.exp(-(t - at) * k) : 0);
 
 function text(s, x, y, o = {}) {
-  const { size = 48, weight = 600, color = INK, align = 'center', alpha = 1, blur = 0, ls = -0.02, family = 'Inter', base = 'alphabetic' } = o;
+  let { size = 48, weight = 600, color = INK, align = 'center', alpha = 1, blur = 0, ls = -0.02, family = 'Inter', base = 'alphabetic', max = W - 120 } = o;
   if (alpha <= 0.002) return;
   ctx.save();
+  ctx.font = `${weight} ${size}px ${family}`; ctx.letterSpacing = `${(ls * size).toFixed(1)}px`;
+  const w0 = ctx.measureText(s).width;
+  if (w0 > max) size *= max / w0;
   ctx.globalAlpha = alpha;
   ctx.filter = blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : 'none';
   ctx.font = `${weight} ${size}px ${family}`;
@@ -222,6 +241,10 @@ function reveal(s, x, y, p, q = 0, o = {}) {
   const a = eo(p) * (1 - eo(q));
   text(s, x, y + (1 - eo(p)) * 26 - eo(q) * 14, { ...o, alpha: a * (o.alpha ?? 1), blur: (1 - eo(p)) * 22 + eo(q) * 16, ls: (o.ls ?? -0.02) + (1 - eo(p)) * 0.06 });
 }
+// Several centered (or left-aligned) lines, each revealed a little after the one above.
+function lines(arr, x, y, lh, t, a, b, q, o = {}) {
+  arr.forEach((ln, i) => reveal(ln, x, y + i * lh, seg(t, a + i * 0.12, b + i * 0.12), q, o));
+}
 // Rich line: [[text, color], ...] centered as one line.
 function rich(parts, cx, y, p, q, o = {}) {
   const { size = 64, weight = 650 } = o;
@@ -234,7 +257,7 @@ function scrim(kind, a) {
   ctx.save();
   let g;
   if (kind === 'bottom') { g = ctx.createLinearGradient(0, H, 0, H * 0.45); g.addColorStop(0, `rgba(4,6,10,${0.86 * a})`); g.addColorStop(1, 'rgba(4,6,10,0)'); }
-  else { g = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, W * 0.55); g.addColorStop(0, `rgba(4,6,10,${0.7 * a})`); g.addColorStop(1, `rgba(4,6,10,${0.25 * a})`); }
+  else { g = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, Math.max(W, H) * 0.55); g.addColorStop(0, `rgba(4,6,10,${0.7 * a})`); g.addColorStop(1, `rgba(4,6,10,${0.25 * a})`); }
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
 }
 
@@ -281,8 +304,42 @@ function logo(cx, cy, w, a, blur = 0) {
   ctx.drawImage(LOGO, cx - w / 2, cy - h / 2, w, h); ctx.restore();
 }
 
+// ---------------------------------------------------------------- layout
+// Positions and sizes for the two formats. Text is about 20% larger than the first cut's; the vertical cut
+// breaks long lines in two and keeps titles in the lower part of the frame, under the robot.
+const L = VERT ? {
+  open: { mark: [540, 760, 13], y: 1300, lh: 88, size: 76, a: ['A path tells your', 'robot where to go.'], b: [[['vegam', BLUE], [' tells it', INK]], [['how fast.', INK]]] },
+  title: { logo: [540, 820, 880], y: 1010, lh: 70, size: 56, sub: ['Time-optimal path', 'parameterization for robots.'] },
+  word: { y: 1060, size: 190 },
+  feat: { x: 80, bar: 1336, eyebrow: 1388, title: 1530, size: 132, l1: 1608, l2: 1666, sub: 46, split: true },
+  plot: { title: 330, tsize: 100, sub: [410, 464], ssize: 44, subl: ['Add a jerk limit and acceleration', 'steps become smooth ramps.'],
+          box: [90, 990, 640, 1240], axis: 26, legend: [[90, 1350], [90, 1416]], lsize: 38 },
+  speed: { big: 900, bsize: 240, sub: ['median compute time', 'for a UR5e move'], suby: 1010, slh: 66, ssize: 54,
+           blue: ['Fastest of four TOPP-RA engines', 'at every grid size tested.'], bluey: 1200, blh: 58, blsize: 44,
+           foot: ['vegam v0.0.2 benchmark on an Apple M4 Max:', '3 blended UR5e moves, 41 waypoints, 321 grid points,',
+                  'constant-acceleration output, median of 60 runs,', 'vs TOPPRA Python and two TOPPRA C++ builds.'], footy: 1640, flh: 38, fsize: 27 },
+  mont: { y: 1650, lh: 72, a: ['C++17  ·  Python  ·  Rust', 'WebAssembly  ·  ROS 2'], asize: 52, b: ['Open source. Every feature', 'free for commercial use.'], bsize: 58 },
+  end: { logo: [540, 640, 860], tag: 850, tsize: 76, box: [540 - 410, 950, 820, 200], cmd: [1030, 1112], csize: 52, cx: -360, ctx: -312,
+         url: 1320, usize: 84, lic: ['MIT or Apache-2.0', 'github.com/hashb/vegam'], licy: 1410, licl: 52, lsize: 38 },
+} : {
+  open: { mark: [960, 430, 12.5], y: 885, lh: 0, size: 72, a: ['A path tells your robot where to go.'], b: [[['vegam', BLUE], [' tells it how fast.', INK]]] },
+  title: { logo: [960, 455, 980], y: 675, lh: 0, size: 54, sub: ['Time-optimal path parameterization for robots.'] },
+  word: { y: 615, size: 270 },
+  feat: { x: 120, bar: 700, eyebrow: 754, title: 880, size: 124, l1: 950, l2: 1004, sub: 41 },
+  plot: { title: 190, tsize: 104, sub: [262], ssize: 41, subl: ['Add a jerk limit and acceleration steps become smooth ramps.'],
+          box: [250, 1670, 350, 850], axis: 24, legend: [[250, 945], [900, 945]], lsize: 32 },
+  speed: { big: 545, bsize: 290, sub: ['median compute time for a UR5e move'], suby: 650, slh: 0, ssize: 52,
+           blue: ['Fastest of four TOPP-RA engines at every grid size tested.'], bluey: 730, blh: 0, blsize: 44,
+           foot: ['vegam v0.0.2 benchmark on an Apple M4 Max: 3 blended UR5e moves, 41 waypoints, 321 grid points,',
+                  'constant-acceleration output, median of 60 runs, vs TOPPRA Python and two TOPPRA C++ builds.'], footy: 975, flh: 36, fsize: 24 },
+  mont: { y: 960, lh: 0, a: ['C++17  ·  Python  ·  Rust  ·  WebAssembly  ·  ROS 2'], asize: 48, b: ['Open source. Every feature free for commercial use.'], bsize: 54 },
+  end: { logo: [960, 330, 840], tag: 515, tsize: 70, box: [960 - 380, 585, 760, 175], cmd: [655, 725], csize: 46, cx: -335, ctx: -290,
+         url: 868, usize: 62, lic: ['MIT or Apache-2.0   ·   github.com/hashb/vegam'], licy: 928, licl: 0, lsize: 30 },
+};
+
 // ---------------------------------------------------------------- timeline
 // Each shot: footage (demo, start frame) or the procedural background, an optional enter transition, and a text layer.
+// Times are timeline seconds (100 BPM); see K.
 const B = BEAT;
 const SHOTS = [];
 function shot(t0, t1, o) { SHOTS.push({ t0, t1, ...o }); }
@@ -291,10 +348,11 @@ function shot(t0, t1, o) { SHOTS.push({ t0, t1, ...o }); }
 shot(0, 4.8, {
   bg: { amt: (t) => eo(seg(t, 0, 1.8)), grid: (t) => eo(seg(t, 0.4, 2.4)), speed: 0.25 },
   text(t) {
+    const o = L.open;
     const pr = smoother(seg(t, 0.5, 3.7));
-    drawMark(W / 2, 450, 12.5, pr, { dot: seg(t, 3.7, 4.5), alpha: 1 - eo(seg(t, 4.55, 4.8)) });
-    reveal('A path tells your robot where to go.', W / 2, 860, seg(t, 0.5, 1.2), seg(t, 2.25, 2.55), { size: 60, weight: 600 });
-    rich([['vegam', BLUE], [' tells it how fast.', INK]], W / 2, 860, seg(t, 2.65, 3.3), seg(t, 4.45, 4.75), { size: 60, weight: 600 });
+    drawMark(o.mark[0], o.mark[1], o.mark[2], pr, { dot: seg(t, 3.7, 4.5), alpha: 1 - eo(seg(t, 4.55, 4.8)) });
+    lines(o.a, W / 2, o.y, o.lh, t, 0.45, 1.15, seg(t, 2.25, 2.55), { size: o.size, weight: 650 });
+    o.b.forEach((parts, i) => rich(parts, W / 2, o.y + i * o.lh, seg(t, 2.65 + 0.12 * i, 3.3 + 0.12 * i), seg(t, 4.45, 4.75), { size: o.size, weight: 650 }));
   },
   post: { tglow: 0.38 },
 });
@@ -303,11 +361,12 @@ shot(4.8, 7.2, {
   demo: 'adhesive-dispensing', start: 5, zoom: [1.02, 1.12], expo: 0.62,
   enter: { type: 4, dur: 0.7 },
   text(t) {
+    const o = L.title;
     scrim('center', eo(seg(t, 0.2, 0.8)));
-    logo(W / 2, 470, 860, eo(seg(t, 0.35, 0.95)), (1 - eo(seg(t, 0.35, 0.95))) * 30);
-    reveal('Time-optimal path parameterization for robots.', W / 2, 655, seg(t, 0.8, 1.4), seg(t, 2.2, 2.4), { size: 44, weight: 500, color: DIM });
+    logo(o.logo[0], o.logo[1], o.logo[2], eo(seg(t, 0.3, 0.85)), (1 - eo(seg(t, 0.3, 0.85))) * 30);
+    lines(o.sub, W / 2, o.y, o.lh, t, 0.7, 1.25, seg(t, 2.2, 2.4), { size: o.size, weight: 500, color: DIM });
   },
-  post: { tglow: 0.55, tg: (t) => 1.2 * pulse(t, 0.35, 8) },
+  post: { tglow: 0.55, tg: (t) => 1.2 * pulse(t, 0.3, 8) },
 });
 // 3. Fast. Smooth. Extensible. (drop, one word per beat)
 [['Fast.', 'arc-welding', 30], ['Smooth.', 'robot-drawing', 40], ['Extensible.', 'two-robot-sync', 30]].forEach(([w, demo, st], i) => {
@@ -317,7 +376,7 @@ shot(4.8, 7.2, {
     enter: { type: 3, dur: 0.14 },
     text(t) {
       scrim('center', 0.8);
-      text(w, W / 2, 590, { size: 230, weight: 800, ls: -0.05, alpha: eo(seg(t, 0, 0.06)), blur: (1 - eo(seg(t, 0, 0.1))) * 18 });
+      text(w, W / 2, L.word.y, { size: L.word.size, weight: 800, ls: -0.05, max: W - 100, alpha: eo(seg(t, 0, 0.06)), blur: (1 - eo(seg(t, 0, 0.1))) * 18 });
     },
     post: { tglow: 0.7, tg: (t) => 2.2 * pulse(t, 0, 12), flash: (t) => 0.22 * pulse(t, 0, 16) },
   });
@@ -333,74 +392,74 @@ FEAT.forEach(([n, title, l1, l2, demo, st, enter], i) => {
   shot(t0, t0 + BAR, {
     demo, start: st, zoom: [1.04, 1.12], expo: 0.85, enter,
     text(t) {
+      const o = L.feat;
       scrim('bottom', eo(seg(t, 0, 0.4)));
-      const out = seg(t, BAR - 0.25, BAR);
-      const lw = 90 * eo(seg(t, 0.15, 0.6)) * (1 - eo(out));
-      ctx.save(); ctx.fillStyle = BLUE; ctx.shadowColor = BLUE; ctx.shadowBlur = 18; ctx.fillRect(120, 742, lw, 4); ctx.restore();
-      reveal(`${n}  /  ${title.toUpperCase()}`, 120, 800, seg(t, 0.2, 0.6), out, { size: 24, weight: 600, family: 'Mono', align: 'left', color: BLUE, ls: 0.06 });
-      reveal(title, 116, 896, seg(t, 0.3, 0.75), out, { size: 104, weight: 750, align: 'left', ls: -0.045 });
-      reveal(l1, 120, 958, seg(t, 0.5, 0.95), out, { size: 34, weight: 500, align: 'left', color: DIM });
-      reveal(l2, 120, 1004, seg(t, 0.6, 1.05), out, { size: 34, weight: 500, align: 'left', color: DIM });
+      const out = seg(t, BAR - 0.22, BAR);
+      const lw = 100 * eo(seg(t, 0.15, 0.55)) * (1 - eo(out));
+      ctx.save(); ctx.fillStyle = BLUE; ctx.shadowColor = BLUE; ctx.shadowBlur = 18; ctx.fillRect(o.x, o.bar, lw, 5); ctx.restore();
+      reveal(`${n}  /  ${title.toUpperCase()}`, o.x, o.eyebrow, seg(t, 0.15, 0.5), out, { size: 30, weight: 600, family: 'Mono', align: 'left', color: BLUE, ls: 0.06 });
+      reveal(title, o.x - 4, o.title, seg(t, 0.25, 0.65), out, { size: o.size, weight: 750, align: 'left', ls: -0.045, max: W - 2 * o.x });
+      reveal(l1, o.x, o.l1, seg(t, 0.4, 0.8), out, { size: o.sub, weight: 500, align: 'left', color: DIM, max: W - 2 * o.x });
+      reveal(l2, o.x, o.l2, seg(t, 0.5, 0.9), out, { size: o.sub, weight: 500, align: 'left', color: DIM, max: W - 2 * o.x });
     },
-    post: { tglow: 0.35, tg: (t) => 0.8 * pulse(t, 0.3, 9) },
+    post: { tglow: 0.35, tg: (t) => 0.8 * pulse(t, 0.25, 9) },
   });
 });
-// 5. Up to third order (bars 8-9): acceleration with and without a jerk limit, computed by vegam.
+// 5. Up to third order (bars 8-9): acceleration with and without a jerk limit, computed by vegam (accel.py).
 shot(16.8, 21.6, {
   bg: { amt: () => 0.45, grid: () => 0.7, speed: 0.15 },
   enter: { type: 2, dur: 0.6 },
   text(t) {
+    const o = L.plot;
     const out = seg(t, 4.55, 4.8);
-    reveal('Up to third order.', W / 2, 200, seg(t, 0.3, 0.8), out, { size: 88, weight: 750, ls: -0.045 });
-    reveal('Add a jerk limit and acceleration steps become smooth ramps.', W / 2, 262, seg(t, 0.55, 1.0), out, { size: 34, weight: 500, color: DIM });
-    const x0 = 250, x1 = 1670, y0 = 360, y1 = 900, Tmax = 1.95;
+    reveal('Up to third order.', W / 2, o.title, seg(t, 0.3, 0.8), out, { size: o.tsize, weight: 750, ls: -0.045 });
+    o.subl.forEach((ln, i) => reveal(ln, W / 2, o.sub[i], seg(t, 0.55 + 0.1 * i, 1.0 + 0.1 * i), out, { size: o.ssize, weight: 500, color: DIM }));
+    const [x0, x1, y0, y1] = o.box, Tmax = 1.95;
     const ga = eo(seg(t, 0.2, 0.8)) * (1 - eo(out));
     ctx.save(); ctx.globalAlpha = ga * 0.5; ctx.strokeStyle = 'rgba(150,170,210,.35)'; ctx.lineWidth = 1;
     for (let k = 0; k <= 8; k++) { const x = x0 + (x1 - x0) * k / 8; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); }
     for (let k = 0; k <= 6; k++) { const y = y0 + (y1 - y0) * k / 6; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); }
     ctx.globalAlpha = ga; ctx.strokeStyle = 'rgba(200,210,230,.6)'; ctx.beginPath(); ctx.moveTo(x0, (y0 + y1) / 2); ctx.lineTo(x1, (y0 + y1) / 2); ctx.stroke();
     ctx.restore();
-    text('JOINT 3 ACCELERATION', x0, y0 - 18, { size: 20, weight: 600, family: 'Mono', align: 'left', color: 'rgba(200,210,230,.7)', alpha: ga, ls: 0.06 });
-    text('TIME', x1, y1 + 34, { size: 20, weight: 600, family: 'Mono', align: 'right', color: 'rgba(200,210,230,.7)', alpha: ga, ls: 0.06 });
+    text('JOINT 3 ACCELERATION', x0, y0 - 20, { size: o.axis, weight: 600, family: 'Mono', align: 'left', color: 'rgba(200,210,230,.75)', alpha: ga, ls: 0.06 });
+    text('TIME', x1, y1 + 38, { size: o.axis, weight: 600, family: 'Mono', align: 'right', color: 'rgba(200,210,230,.75)', alpha: ga, ls: 0.06 });
     const amax = 5.6;
     const line = (key, color, width, p, glow) => {
       const d = ACCEL[key], n = d.qdd.length, upto = Math.floor(n * clamp(p));
       if (upto < 2) return;
+      const X = (k) => x0 + (x1 - x0) * (d.T * k / (n - 1)) / Tmax, Y = (k) => (y0 + y1) / 2 - (y1 - y0) / 2 * d.qdd[k] / amax;
       ctx.save(); ctx.globalAlpha = 1 - eo(out); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round';
       ctx.shadowColor = color; ctx.shadowBlur = glow;
       ctx.beginPath();
-      for (let k = 0; k < upto; k++) {
-        const x = x0 + (x1 - x0) * (d.T * k / (n - 1)) / Tmax, y = (y0 + y1) / 2 - (y1 - y0) / 2 * d.qdd[k] / amax;
-        k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-      }
+      for (let k = 0; k < upto; k++) k ? ctx.lineTo(X(k), Y(k)) : ctx.moveTo(X(k), Y(k));
       ctx.stroke();
-      const k = upto - 1, hx = x0 + (x1 - x0) * (d.T * k / (n - 1)) / Tmax, hy = (y0 + y1) / 2 - (y1 - y0) / 2 * d.qdd[k] / amax;
-      if (p < 1) { ctx.fillStyle = '#fff'; ctx.shadowColor = color; ctx.shadowBlur = 30; ctx.beginPath(); ctx.arc(hx, hy, width * 1.6, 0, 7); ctx.fill(); }
+      if (p < 1) { ctx.fillStyle = '#fff'; ctx.shadowColor = color; ctx.shadowBlur = 30; ctx.beginPath(); ctx.arc(X(upto - 1), Y(upto - 1), width * 1.6, 0, 7); ctx.fill(); }
       ctx.restore();
     };
-    line('toppra', 'rgba(232,135,95,.85)', 3, smoother(seg(t, 0.8, 2.2)), 10);
-    line('toppra3', BLUE, 5.5, smoother(seg(t, 2.0, 3.6)), 26);
+    line('toppra', 'rgba(232,135,95,.85)', 3.5, smoother(seg(t, 0.8, 2.2)), 10);
+    line('toppra3', BLUE, 6, smoother(seg(t, 2.0, 3.6)), 26);
     const la = eo(seg(t, 0.9, 1.3)) * (1 - eo(out)), lb = eo(seg(t, 2.1, 2.5)) * (1 - eo(out));
-    ctx.save(); ctx.globalAlpha = la; ctx.fillStyle = ORANGE; ctx.fillRect(x0, 952, 34, 4); ctx.restore();
-    text('Velocity and acceleration limits', x0 + 48, 962, { size: 26, weight: 500, align: 'left', color: DIM, alpha: la });
-    ctx.save(); ctx.globalAlpha = lb; ctx.fillStyle = BLUE; ctx.fillRect(x0 + 560, 952, 34, 4); ctx.restore();
-    text('Plus a jerk limit', x0 + 608, 962, { size: 26, weight: 500, align: 'left', color: INK, alpha: lb });
+    const [pa, pb] = o.legend;
+    ctx.save(); ctx.globalAlpha = la; ctx.fillStyle = ORANGE; ctx.fillRect(pa[0], pa[1] - 12, 40, 5); ctx.restore();
+    text('Velocity and acceleration limits', pa[0] + 56, pa[1], { size: o.lsize, weight: 500, align: 'left', color: DIM, alpha: la });
+    ctx.save(); ctx.globalAlpha = lb; ctx.fillStyle = BLUE; ctx.fillRect(pb[0], pb[1] - 12, 40, 5); ctx.restore();
+    text('Plus a jerk limit', pb[0] + 56, pb[1], { size: o.lsize, weight: 500, align: 'left', color: INK, alpha: lb });
   },
   post: { tglow: 0.8 },
 });
-// 6. Speed (bar 10, breakdown): numbers from the vegam_demos UR5e benchmark.
+// 6. Speed (bar 10, breakdown): numbers from benchmarks/ur5e in this repository.
 shot(21.6, 24.0, {
   bg: { amt: () => 0.7, grid: () => 1, speed: (t) => 0.4 + 2.5 * t * t / 5.76 },
   enter: { type: 1, dur: 0.4 },
   text(t) {
+    const o = L.speed;
     const out = seg(t, 2.25, 2.4);
-    text('0.22 ms', W / 2, 560, { size: 250, weight: 800, ls: -0.05, alpha: eo(seg(t, 0.15, 0.3)) * (1 - out), blur: (1 - eo(seg(t, 0.15, 0.35))) * 20 });
-    reveal('median compute time for a UR5e move', W / 2, 650, seg(t, 0.45, 0.9), out, { size: 42, weight: 500, color: DIM });
-    reveal('Fastest of four TOPP-RA engines at every grid size tested.', W / 2, 720, seg(t, 0.75, 1.2), out, { size: 36, weight: 600, color: BLUE });
-    reveal('vegam v0.0.2 benchmark on an Apple M4 Max: 3 blended UR5e moves, 41 waypoints, 321 grid points,', W / 2, 980, seg(t, 0.9, 1.3), out, { size: 20, weight: 500, color: 'rgba(210,215,225,.8)', ls: 0 });
-    reveal('constant-acceleration output, median of 60 runs, vs TOPPRA Python and two TOPPRA C++ builds.', W / 2, 1010, seg(t, 0.9, 1.3), out, { size: 20, weight: 500, color: 'rgba(210,215,225,.8)', ls: 0 });
+    text('0.22 ms', W / 2, o.big, { size: o.bsize, weight: 800, ls: -0.05, max: W - 100, alpha: eo(seg(t, 0.12, 0.27)) * (1 - out), blur: (1 - eo(seg(t, 0.12, 0.32))) * 20 });
+    lines(o.sub, W / 2, o.suby, o.slh, t, 0.35, 0.75, out, { size: o.ssize, weight: 500, color: DIM });
+    lines(o.blue, W / 2, o.bluey, o.blh, t, 0.6, 1.0, out, { size: o.blsize, weight: 600, color: BLUE });
+    lines(o.foot, W / 2, o.footy, o.flh, t, 0.8, 1.15, out, { size: o.fsize, weight: 500, color: 'rgba(214,219,229,.85)', ls: 0 });
   },
-  post: { tglow: 0.6, tg: (t) => 2 * pulse(t, 0.15, 7) + 0.6 * seg(t, 1.8, 2.4) },
+  post: { tglow: 0.6, tg: (t) => 2 * pulse(t, 0.12, 7) + 0.6 * seg(t, 1.9, 2.4) },
 });
 // 7. Montage (bars 11-12, second drop): one cell per beat.
 const MONT = [['robot-milling', 30, 1], ['bin-picking', 30, 3], ['machine-tending', 30, 5], ['two-robot-sync', 70, 3],
@@ -410,11 +469,12 @@ MONT.forEach(([demo, st, type], i) => {
   shot(t0, t0 + B, {
     demo, start: st, zoom: [1.12, 1.2], expo: 0.95, enter: { type: i === 0 ? 3 : type, dur: i === 0 ? 0.2 : 0.16 },
     text(t, T) {
+      const o = L.mont;
       const first = T < 26.4;
       const tt = first ? T - 24.0 : T - 26.4;
-      scrim('bottom', 0.8);
-      if (first) reveal('C++17  ·  Python  ·  Rust  ·  WebAssembly  ·  ROS 2', W / 2, 960, seg(tt, 0.1, 0.5), seg(tt, 2.2, 2.4), { size: 40, weight: 600, family: 'Mono', ls: 0 });
-      else reveal('Open source. Every feature free for commercial use.', W / 2, 960, seg(tt, 0.1, 0.5), seg(tt, 2.25, 2.4), { size: 44, weight: 650 });
+      scrim('bottom', 0.85);
+      if (first) lines(o.a, W / 2, o.y, o.lh, tt, 0.08, 0.45, seg(tt, 2.22, 2.4), { size: o.asize, weight: 600, family: 'Mono', ls: 0 });
+      else lines(o.b, W / 2, o.y, o.lh, tt, 0.08, 0.45, seg(tt, 2.25, 2.4), { size: o.bsize, weight: 650 });
     },
     post: { tglow: 0.3, tg: (t) => 0.9 * pulse(t, 0, 14), flash: (t) => 0.12 * pulse(t, 0, 18) },
     beatZoom: true,
@@ -425,20 +485,24 @@ shot(28.8, TOTAL, {
   bg: { amt: (t) => 0.9 - 0.4 * seg(t, 3, 4.8), grid: () => 0.8, speed: 0.2 },
   enter: { type: 4, dur: 0.5 },
   text(t) {
-    logo(W / 2, 360, 760, eo(seg(t, 0.2, 0.8)), (1 - eo(seg(t, 0.2, 0.8))) * 26);
-    reveal('Move fast and build things.', W / 2, 530, seg(t, 0.6, 1.1), 0, { size: 58, weight: 650 });
-    const ca = eo(seg(t, 1.1, 1.6));
+    const o = L.end;
+    logo(o.logo[0], o.logo[1], o.logo[2], eo(seg(t, 0.2, 0.75)), (1 - eo(seg(t, 0.2, 0.75))) * 26);
+    reveal('Move fast and build things.', W / 2, o.tag, seg(t, 0.5, 1.0), 0, { size: o.tsize, weight: 650 });
+    const ca = eo(seg(t, 1.0, 1.4));
+    const [bx, by, bw, bh] = o.box;
     ctx.save(); ctx.globalAlpha = ca * 0.9; ctx.fillStyle = 'rgba(20,24,34,.85)'; ctx.strokeStyle = 'rgba(127,176,255,.35)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.roundRect(W / 2 - 330, 600, 660, 150, 18); ctx.fill(); ctx.stroke(); ctx.restore();
-    const typed = (s, a) => s.slice(0, Math.max(0, Math.floor((t - a) / 0.035)));
-    text('$', W / 2 - 290, 660, { size: 38, weight: 600, family: 'Mono', align: 'left', color: BLUE, alpha: ca, ls: 0 });
-    text(typed('pip install pyvegam', 1.3), W / 2 - 252, 660, { size: 38, weight: 400, family: 'Mono', align: 'left', alpha: ca, ls: 0 });
-    text('$', W / 2 - 290, 716, { size: 38, weight: 600, family: 'Mono', align: 'left', color: BLUE, alpha: ca, ls: 0 });
-    text(typed('cargo add vegam', 2.0), W / 2 - 252, 716, { size: 38, weight: 400, family: 'Mono', align: 'left', alpha: ca, ls: 0 });
-    reveal('vegam.fyi', W / 2, 850, seg(t, 2.4, 2.9), 0, { size: 52, weight: 700, color: BLUE });
-    reveal('MIT or Apache-2.0   ·   github.com/hashb/vegam', W / 2, 905, seg(t, 2.7, 3.2), 0, { size: 26, weight: 500, color: DIM, ls: 0 });
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 20); ctx.fill(); ctx.stroke(); ctx.restore();
+    const typed = (str, a) => str.slice(0, Math.max(0, Math.floor((t - a) / 0.03)));
+    const cmd = (str, y, a) => {
+      text('$', W / 2 + o.cx, y, { size: o.csize, weight: 600, family: 'Mono', align: 'left', color: BLUE, alpha: ca, ls: 0 });
+      text(typed(str, a), W / 2 + o.ctx, y, { size: o.csize, weight: 400, family: 'Mono', align: 'left', alpha: ca, ls: 0 });
+    };
+    cmd('pip install pyvegam', o.cmd[0], 1.15);
+    cmd('cargo add vegam', o.cmd[1], 1.75);
+    reveal('vegam.fyi', W / 2, o.url, seg(t, 2.2, 2.7), 0, { size: o.usize, weight: 700, color: BLUE });
+    lines(o.lic, W / 2, o.licy, o.licl, t, 2.5, 3.0, 0, { size: o.lsize, weight: 500, color: DIM, ls: 0 });
   },
-  post: { tglow: 0.6, fade: (t) => seg(t, 4.0, 4.8) },
+  post: { tglow: 0.6, fade: (t) => seg(t, 4.1, 4.8) },
 });
 
 // global beat accents in the drops (bars 4-8 and 11-12)
@@ -449,24 +513,27 @@ const beatPulse = (T) => (inDrop(T) ? Math.exp(-((T % BEAT)) * 9) : 0);
 const val = (v, t, d) => (typeof v === 'function' ? v(t) : v ?? d);
 
 async function renderShot(s, T, rt, tex) {
-  const t = T - s.t0;
+  const t = T - s.t0;                    // timeline seconds into the shot
   if (s.bg) {
     draw(P.bg, rt.f, { uTime: T, uAmt: val(s.bg.amt, t, 1), uGrid: val(s.bg.grid, t, 1), uSpeed: val(s.bg.speed, t, 0.3) });
   } else {
-    const im = await img(footUrl(s.demo, s.start + t * FPS));
+    const im = await img(footUrl(s.demo, s.start + t * K * FPS));   // footage at its real speed
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im);
     const span = s.t1 - s.t0;
     let z = s.zoom[0] + (s.zoom[1] - s.zoom[0]) * (t / span);
     if (s.beatZoom || inDrop(T)) z *= 1 + 0.018 * beatPulse(T);
-    const f = FOCUS[s.demo] || [0.5, 0.5], mp = (1 - 1 / z) / 2;
-    const pan = [clamp(f[0] - 0.5, -mp, mp), clamp(0.5 - f[1], -mp, mp)];
-    draw(P.clip, rt.f, { uZoom: z, uPan: pan, uExpo: s.expo ?? 1, uSat: 1.08 }, { uTex: tex });
+    const crop = VERT && VCROP.has(s.demo);
+    if (VERT) z *= VZOOM[s.demo] ?? 1;
+    const sx = crop ? (W / H) / (16 / 9) : 1;
+    const f = (VERT ? FOCUS_V : FOCUS)[s.demo] || [0.5, 0.5], mp = (1 - 1 / z) / 2, mpx = (1 - sx / z) / 2;
+    const pan = [clamp(f[0] - 0.5, -mpx, mpx), clamp(0.5 - f[1], -mp, mp)];
+    draw(P.clip, rt.f, { uZoom: z, uPan: pan, uExpo: s.expo ?? 1, uSat: 1.08, uSx: sx }, { uTex: tex });
   }
 }
 
 window.renderFrame = async (i) => {
-  const T = i / FPS;
+  const T = i / FPS / K;                 // timeline seconds
   const k = SHOTS.findIndex((s) => T >= s.t0 && T < s.t1 + 1e-9);
   const s = SHOTS[k < 0 ? SHOTS.length - 1 : k];
   const t = T - s.t0;
@@ -500,7 +567,8 @@ window.renderFrame = async (i) => {
   return true;
 };
 
-window.TOTAL_FRAMES = Math.round(TOTAL * FPS);
+window.TOTAL_FRAMES = Math.round(TOTAL * K * FPS);
+window.SIZE = [W, H];
 window.ready = (async () => {
   await document.fonts.load('700 40px Inter'); await document.fonts.load('400 40px Mono'); await document.fonts.load('600 40px Mono');
   for (const w of [400, 500, 600, 700, 800]) await document.fonts.load(`${w} 40px Inter`);

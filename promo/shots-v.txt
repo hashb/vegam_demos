@@ -1,0 +1,13 @@
+# Portrait (1080 x 1920) recordings for the vertical cut. Positive dolly moves out.
+# demo                 warm-up s  orbit px  dolly
+# adhesive-dispensing: no portrait recording; the page frames an empty view in a tall window, so the
+# vertical cut crops the landscape footage (VCROP in fx.js).
+arc-welding            6          -70       -900
+palletizing            8          60        -400
+spray-painting         8          -60       -400
+robot-drawing          10         50        600
+two-robot-sync         8          -50       500
+machine-tending        6          60        -300
+robot-milling          6          -60       -600
+hole-drilling          6          50        300
+bin-picking            6          -50       -300

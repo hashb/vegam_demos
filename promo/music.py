@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Music bed for the vegam promo, synthesized from scratch (no samples, no third-party audio).
 
-100 BPM, 14 bars (33.6 s), A minor. Intro (2 bars), impact + title (1 bar), drop (6 bars),
+84 BPM by default, 14 bars (40 s), A minor. Intro (2 bars), impact + title (1 bar), drop (6 bars),
 filtered breakdown with riser (2 bars), second drop for the montage (2 bars), impact + outro (2 bars),
 timed to the cut in fx.js.
   pip install numpy scipy
-  python music.py OUT.wav
+  python music.py OUT.wav [BPM]
 """
 import sys
 import wave
@@ -14,7 +14,7 @@ import numpy as np
 from scipy.signal import butter, fftconvolve, lfilter, sosfilt
 
 SR = 48000
-BPM = 100
+BPM = float(sys.argv[2]) if len(sys.argv) > 2 else 84.0
 BEAT = 60 / BPM
 BAR = 4 * BEAT
 NBARS = 14

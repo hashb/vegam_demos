@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Builds the vegam promo video: records the demo footage, renders the frames, synthesizes
-# the music and muxes them into promo/build/vegam-promo.mp4.
+# the music and muxes them.
 #
-#   cd promo && npm install && ./build.sh [JOBS]
+#   cd promo && npm ci && ./build.sh [JOBS] [FORMAT]
 #
-# Needs Node 20+, Python 3 with numpy and scipy, ffmpeg and curl. JOBS (default 3) is how many
-# browsers record or render at once. Footage already in build/footage is reused; delete a
-# demo's folder to record it again.
+# FORMAT is h (1920 x 1080, build/vegam-promo.mp4), v (1080 x 1920 for phones,
+# build/vegam-promo-vertical.mp4) or both (the default). JOBS (default 3) is how many
+# browsers record or render at once. BPM (default 84) sets the tempo of the music and the cut.
+# Needs Node 20+, Python 3 with numpy and scipy, ffmpeg and curl. Footage already in
+# build/footage or build/footage-v is reused; delete a demo's folder to record it again.
 set -euo pipefail
-HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$HERE"); JOBS=${1:-3}; PORT=${PORT:-8765}
-BUILD="$HERE/build"; mkdir -p "$BUILD/footage" "$BUILD/frames" "$BUILD/fonts"
+HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$HERE")
+JOBS=${1:-3}; FORMAT=${2:-both}; PORT=${PORT:-8765}; BPM=${BPM:-84}
+BUILD="$HERE/build"; mkdir -p "$BUILD/fonts"
 
 # Fonts (SIL Open Font License): Inter and JetBrains Mono from Google Fonts.
 font() {  # family weight file
@@ -27,23 +30,31 @@ font 'JetBrains+Mono' 600 JetBrainsMono-SemiBold.ttf
 python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$ROOT" >/dev/null 2>&1 &
 SERVER=$!; trap 'kill $SERVER' EXIT; sleep 1
 
-# 1. Footage: 5 s per demo at 30 fps, full screen, dark theme, with a slow camera move.
-grep -v '^#' "$HERE/shots.txt" | while read -r demo warm orbit dolly; do
-  [ -z "$demo" ] && continue
-  [ -s "$BUILD/footage/$demo/f00149.jpg" ] && continue
-  echo "node '$HERE/record.mjs' http://127.0.0.1:$PORT/$demo/ '$BUILD/footage/$demo' --warm $warm --orbit $orbit --dolly $dolly"
-done | xargs -P "$JOBS" -I{} sh -c '{}'
+python3 "$HERE/music.py" "$BUILD/music.wav" "$BPM"
+N=$(python3 -c "print(round(14 * 2.4 * 100 / $BPM * 30))")   # 14 bars at 30 fps
 
-# 2. Frames: 1008 at 30 fps, split across JOBS browsers.
-N=1008; STEP=$(( (N + JOBS - 1) / JOBS ))
-for j in $(seq 0 $((JOBS - 1))); do
-  node "$HERE/render.mjs" "http://127.0.0.1:$PORT/promo/index.html" "$BUILD/frames" $((j * STEP)) $(((j + 1) * STEP)) &
-done
-wait
-
-# 3. Music, then the video.
-python3 "$HERE/music.py" "$BUILD/music.wav"
-ffmpeg -y -loglevel error -framerate 30 -i "$BUILD/frames/f%05d.jpg" -i "$BUILD/music.wav" \
-  -c:v libx264 -preset slow -crf 21 -maxrate 9M -bufsize 18M -pix_fmt yuv420p \
-  -c:a aac -b:a 256k -shortest -movflags +faststart "$BUILD/vegam-promo.mp4"
-echo "$BUILD/vegam-promo.mp4"
+build() {  # suffix shots-file size query output
+  local sfx=$1 shots=$2 size=$3 query=$4 out=$5
+  local foot="$BUILD/footage$sfx" frames="$BUILD/frames$sfx"
+  mkdir -p "$foot" "$frames"
+  # 1. Footage: 5 s per demo at 30 fps, full screen, dark theme, with a slow camera move.
+  grep -v '^#' "$HERE/$shots" | while read -r demo warm orbit dolly; do
+    [ -z "$demo" ] && continue
+    [ -s "$foot/$demo/f00149.jpg" ] && continue
+    echo "node '$HERE/record.mjs' http://127.0.0.1:$PORT/$demo/ '$foot/$demo' --warm $warm --orbit $orbit --dolly $dolly $size"
+  done | xargs -P "$JOBS" -I{} sh -c '{}'
+  # 2. Frames, split across JOBS browsers.
+  local step=$(( (N + JOBS - 1) / JOBS ))
+  for j in $(seq 0 $((JOBS - 1))); do
+    node "$HERE/render.mjs" "http://127.0.0.1:$PORT/promo/index.html?bpm=$BPM$query" "$frames" $((j * step)) $(((j + 1) * step)) &
+  done
+  wait
+  # 3. Video with the music.
+  ffmpeg -y -loglevel error -framerate 30 -i "$frames/f%05d.jpg" -i "$BUILD/music.wav" \
+    -c:v libx264 -preset slow -crf 21 -maxrate 9M -bufsize 18M -pix_fmt yuv420p \
+    -c:a aac -b:a 256k -shortest -movflags +faststart "$BUILD/$out"
+  echo "$BUILD/$out"
+}
+[ "$FORMAT" != v ] && build "" shots.txt "" "" vegam-promo.mp4
+[ "$FORMAT" != h ] && build "-v" shots-v.txt "--w 1080 --h 1920" "&v=1" vegam-promo-vertical.mp4
+exit 0

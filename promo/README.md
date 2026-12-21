@@ -1,13 +1,19 @@
 # Promo video
 
-Scripts that render the 34-second vegam promo video (1080p, 30 fps, with music)
-from the demo pages in this repository.
+Scripts that render the 40-second vegam promo video, with music, from the demo
+pages in this repository. There are two formats: landscape (1920x1080) and
+vertical for phones (1080x1920). Both run at 30 fps.
 
 ```sh
 cd promo
 npm ci
-./build.sh 4        # 4 browsers at a time; writes build/vegam-promo.mp4
+./build.sh 4 both   # 4 browsers at a time
 ```
+
+`build.sh [JOBS] [h|v|both]` writes `build/vegam-promo.mp4` (landscape, `h`)
+and `build/vegam-promo-vertical.mp4` (vertical, `v`), or both by default. Set `BPM` to change
+the tempo: the cut and the music both follow it, so `BPM=100` gives a faster
+34-second cut with shorter holds on the titles. The default is 84.
 
 Needs Node 20+, Python 3 with `numpy` and `scipy`, `ffmpeg` and `curl`. On
 the first run `build.sh` downloads the Inter and JetBrains Mono fonts from
@@ -16,9 +22,10 @@ Chromium other than the one `npm ci` installs.
 
 ## How it works
 
-1. **Footage.** `record.mjs` opens each demo in `shots.txt`, fills the window
-   with the 3D view (`fullbleed.js`), and records 5 s at 30 fps while it drags
-   the camera slowly around the cell. The page's animation clock is stepped
+1. **Footage.** `record.mjs` opens each demo in `shots.txt` (`shots-v.txt`
+   for the vertical cut, in a tall window), fills the window with the 3D view
+   (`fullbleed.js`), and records 5 s at 30 fps while it drags the camera
+   slowly around the cell. The cut uses the first 4 s of each recording. The page's animation clock is stepped
    one frame at a time, so the capture is smooth however slow WebGL is.
    Planning still runs in the page's workers in real time; the warm-up in
    `shots.txt` gives it time to finish.
@@ -26,10 +33,14 @@ Chromium other than the one `npm ci` installs.
    grade, bloom, chromatic aberration, grain, the titles and six transitions
    (lens iris, noise dissolve, glitch, zoom blur, whip pan and cut). Every
    frame depends only on its index, so `render.mjs` renders ranges in
-   parallel.
-3. **Music.** `music.py` synthesizes a 100 BPM track from oscillators and
-   noise, with no samples. The cut follows the same beat grid: one bar is
-   2.4 s.
+   parallel. Add `?v=1` to the page address for the vertical layout.
+3. **Music.** `music.py` synthesizes the track at the chosen tempo from
+   oscillators and noise, with no samples. The cut follows the same beat
+   grid: at 84 BPM one bar is about 2.86 s.
+
+The adhesive dispensing demo shows an empty 3D view in a window taller than it
+is wide, so the vertical cut crops its landscape footage instead (`VCROP` in
+`fx.js`).
 
 Both browsers use SwiftShader for WebGL so that frames match across machines.
 Set `GPU=1` to use the GPU instead, which is much faster but can differ in

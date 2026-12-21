@@ -1,6 +1,6 @@
 // Frame-exact recording of one demo page, full screen, with a slow camera move.
 //
-//   node record.mjs URL OUT_DIR [--warm 6] [--secs 5] [--fps 30] [--theme dark] [--orbit PX] [--dolly WHEEL]
+//   node record.mjs URL OUT_DIR [--warm 6] [--secs 5] [--fps 30] [--theme dark] [--orbit PX] [--dolly WHEEL] [--w 1920] [--h 1080]
 //
 // The page's requestAnimationFrame and performance.now run on a virtual clock that
 // advances 1/fps per frame, so the capture is smooth however slow WebGL is. Planning
