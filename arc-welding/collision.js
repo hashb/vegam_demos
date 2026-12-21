@@ -1,4 +1,4 @@
-// Collision model of the welding cell: the FANUC M-20iA and its torch as
+// Collision model of the welding cell: the Motoman MA2010 and its torch as
 // capsules (chains of spheres), the table and the workpiece as axis-aligned
 // boxes. Works in the browser, in web workers and in Node.js.
 //
@@ -13,13 +13,14 @@ const ARM_MARGIN = 0.02;
 const TORCH_MARGIN = 0.005;
 const NOZZLE = 0.035;  // m of the neck at its end that is not checked
 
-// [link, from, to, radius] in the frames of linkPoses().links (1: link_1 ... 6: link_6).
+// [link, from, to, radius] in the frames of linkPoses().links (1: link_1_s ... 6: link_6_t),
+// fitted to the bounds of the visual meshes in assets/ma2010.
 const ARM = [
-  [1, [0.03, 0, -0.06], [0.03, 0, 0.02], 0.2],      // turret
-  [2, [0, -0.165, 0], [0, -0.165, 0.79], 0.12],    // upper arm
-  [3, [0, 0.02, 0], [0.1, 0.02, 0.25], 0.13],      // elbow
-  [4, [0.25, -0.03, 0], [0.76, -0.03, 0], 0.09],   // forearm
-  [5, [-0.03, 0, 0], [0.05, 0, 0], 0.075],         // wrist
+  [1, [0.02, 0, -0.1], [0.02, 0, 0.04], 0.22],     // turret
+  [2, [0, -0.168, 0], [0, -0.168, 0.76], 0.12],    // upper arm (offset to -y)
+  [3, [0, -0.05, 0], [0.12, -0.05, 0.2], 0.14],    // elbow
+  [4, [0.3, 0.005, 0.01], [1.0, 0.005, 0.01], 0.09], // hollow forearm
+  [5, [-0.03, 0, 0], [0.05, 0, 0], 0.07],          // wrist
 ];
 
 // The table, the riser and the parts. A triangular gusset is a stair of
@@ -29,7 +30,7 @@ export function cellBoxes() {
   const [cx, cy] = TABLE.center, [sx, sy] = TABLE.size;
   const out = [
     { name: 'table', min: [cx - sx / 2, cy - sy / 2, 0], max: [cx + sx / 2, cy + sy / 2, TABLE.top] },
-    { name: 'riser', min: [-0.3, -0.3, 0], max: [0.3, 0.3, RISER - 0.01] },
+    { name: 'riser', min: [-0.46, -0.26, 0], max: [0.26, 0.26, RISER - 0.01] },
   ];
   for (const [name, p] of Object.entries(PARTS)) {
     if (!p.triangle) { out.push({ name, min: p.min, max: p.max }); continue; }

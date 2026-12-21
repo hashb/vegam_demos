@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Arc welding · vegam demos</title>
-  <meta name="description" content="Weld five fillet seams on a bracket with a FANUC M-20iA in one blended plan, with the travel speed capped along each seam and the arc timed on and off.">
+  <meta name="description" content="Weld five fillet seams on a bracket with a Motoman MA2010 in one blended plan, with the travel speed capped along each seam and the arc timed on and off.">
   <script src="../theme.js"></script>
   <link rel="stylesheet" href="../theme.css">
   <link rel="canonical" href="https://demos.vegam.fyi/arc-welding/">
@@ -13,7 +13,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="vegam demos">
   <meta property="og:title" content="Arc welding · vegam demos">
-  <meta property="og:description" content="Weld five fillet seams on a bracket with a FANUC M-20iA in one blended plan, with the travel speed capped along each seam and the arc timed on and off.">
+  <meta property="og:description" content="Weld five fillet seams on a bracket with a Motoman MA2010 in one blended plan, with the travel speed capped along each seam and the arc timed on and off.">
   <meta property="og:url" content="https://demos.vegam.fyi/arc-welding/">
   <meta property="og:image" content="https://demos.vegam.fyi/docs/og/arc-welding.jpg">
   <meta property="og:image:width" content="1200">
@@ -68,7 +68,7 @@
     </button>
   </header>
   <main>
-    <section id="viewport" aria-label="FANUC M-20iA welding cell">
+    <section id="viewport" aria-label="Motoman MA2010 welding cell">
       <canvas id="scene" aria-label="3D welding cell. Drag to orbit, scroll to zoom."></canvas>
       <div class="scene-info">
         <div class="eyebrow"><i class="dot"></i><span id="state">Starting</span></div>
@@ -134,7 +134,7 @@
           <label class="lim">Jerk on the seams<input type="number" id="jerk" aria-label="Torch jerk limit" value="5" step="1" min="1"> m/s³</label>
           <label class="lim">Between stitches<input type="number" id="skip" aria-label="Speed between stitches" value="100" step="10" min="20"> mm/s</label>
         </details>
-        <div class="foot" id="plan-info">FANUC M-20iA · TOPPRA3 · WebAssembly</div>
+        <div class="foot" id="plan-info">Motoman MA2010 · TOPPRA3 · WebAssembly</div>
       </form>
     </aside>
 
@@ -156,7 +156,7 @@
 
   <dialog id="method">
     <div class="dialog-head"><h2>Steady travel, fast air moves</h2><button class="quiet close" aria-label="Close explanation"><svg><use href="#i-close"/></svg></button></div>
-    <p>A FANUC M-20iA welds five fillet seams on a steel bracket in one program. The torch holds its work and push angles along each seam. Between seams it lifts off and moves through the air as fast as the joints allow, without stopping at the seam ends. vegam times the whole program in one solve.</p>
+    <p>A Motoman MA2010 welds five fillet seams on a steel bracket in one program. The torch holds its work and push angles along each seam. Between seams it lifts off and moves through the air as fast as the joints allow, without stopping at the seam ends. vegam times the whole program in one solve.</p>
     <p>The bead depends on a steady speed along the seam. <b class="m-frame">Torch frame</b> caps only that speed. It is the x component of the torch velocity in a frame that runs along the seam. The weave on top can move as fast as it needs, so the speed along the seam stays at the target. This uses vegam's own tool velocity and jerk constraints with a new kinematics callback in the demo's C++ extension. It expresses the torch motion in the torch frame (R<sup>T</sup>v), so the seams can run in any direction.</p>
     <p><b class="m-norm">TCP speed</b> caps the speed of the torch tip in the world frame. The weave's side-to-side motion uses up part of that cap, so the travel speed drops on every stroke.</p>
     <p><b class="m-joint">Joints only</b> slows the joint speed limits on each seam until the seam takes as long as it would at the target speed. The travel speed then follows the joint motion.</p>

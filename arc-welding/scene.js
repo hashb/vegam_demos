@@ -1,4 +1,4 @@
-// three.js scene of the welding cell: a FANUC M-20iA on a riser with a MIG
+// three.js scene of the welding cell: a Motoman MA2010 on a riser with a MIG
 // torch, a welding table and the bracket, the weld beads and the arc.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -140,8 +140,8 @@ function buildCell(scene) {
   };
 
   // Riser under the robot.
-  add(new THREE.BoxGeometry(0.6, 0.6, RISER - 0.01), dark, [0, 0, (RISER - 0.01) / 2]);
-  add(new THREE.BoxGeometry(0.66, 0.66, 0.012), steel, [0, 0, RISER - 0.006]);
+  add(new THREE.BoxGeometry(0.72, 0.52, RISER - 0.01), dark, [-0.1, 0, (RISER - 0.01) / 2]);
+  add(new THREE.BoxGeometry(0.78, 0.58, 0.012), steel, [-0.1, 0, RISER - 0.006]);
 
   // Welding table: a thick top with fixture holes on four legs.
   const [cx, cy] = TABLE.center, [sx, sy] = TABLE.size;
@@ -197,8 +197,8 @@ function holeTexture(sx, sy) {
 
 async function buildRobot(scene) {
   const loader = new GLTFLoader();
-  const names = ['base_link', 'link_1', 'link_2', 'link_3', 'link_4', 'link_5', 'link_6'];
-  const gltfs = await Promise.all(names.map((n) => loader.loadAsync(`../assets/m20ia/${n}.glb`)));
+  const names = ['base_link', 'link_1_s', 'link_2_l', 'link_3_u', 'link_4_r', 'link_5_b', 'link_6_t'];
+  const gltfs = await Promise.all(names.map((n) => loader.loadAsync(`../assets/ma2010/${n}.glb`)));
   const links = gltfs.map((g) => {
     const root = new THREE.Group();
     root.matrixAutoUpdate = false;

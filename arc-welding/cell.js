@@ -1,5 +1,5 @@
 // Layout of the welding cell, shared by the renderer and the planner.
-// World frame: z up, metres. The FANUC M-20iA stands at the origin facing +x
+// World frame: z up, metres. The Motoman MA2010 stands at the origin facing +x
 // (robot.js), with a welding table in front of it.
 //
 // The workpiece is a bracket: a base plate, an upright web along y and two
