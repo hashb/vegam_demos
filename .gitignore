@@ -1,3 +1,6 @@
 build/
 __pycache__/
 benchmarks/**/trials.csv
+fuzz/**/trials.jsonl
+fuzz/**/failures.jsonl
+fuzz/**/raw_summary.json
