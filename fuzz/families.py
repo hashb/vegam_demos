@@ -653,10 +653,10 @@ def _gen_boundary_acceleration_vibration(seed: int) -> tuple[dict[str, Any], dic
     amax = rng.uniform(3.0, 12.0, dof)
     jmax = rng.uniform(20.0, 120.0, dof)
     lims = [constraint.JointVelocity(vmax), constraint.JointAcceleration(amax), constraint.JointJerk(jmax)]
-    opts = vegam.PlanOptions(
-        algorithm=vegam.PlanOptions.Algorithm.TOPPRA3,
-        toppra3=vegam.TOPPRA3Options(zero_end_acceleration=True),
-    )
+    opts = vegam.default_plan_options(algorithm="toppra3")
+    t3 = opts.toppra3
+    t3.zero_end_acceleration = True
+    opts.toppra3 = t3
     res, ms = _plan_timed(path, lims, options=opts)
     spec = CaseSpec(
         family="boundary_acceleration_vibration", seed=seed, algorithm="toppra3", dof=dof, n_waypoints=n_wp,

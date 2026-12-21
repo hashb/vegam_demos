@@ -18,6 +18,10 @@
 
 #include "families.hpp"
 
+#ifndef VEGAM_VERSION
+#define VEGAM_VERSION "0.0.3"
+#endif
+
 namespace fs = std::filesystem;
 using namespace vegam_fuzz;
 
@@ -704,7 +708,7 @@ int main(int argc, char** argv) {
   {
     std::ofstream out(fs::path(out_dir) / "raw_summary.json");
     out << "{\n\"meta\":{"
-        << "\"vegam_version\":\"0.0.2\""
+        << "\"vegam_version\":\"" VEGAM_VERSION "\""
         << ",\"engine\":\"C++17 native\""
         << ",\"timestamp_utc\":\"" << ts_utc << "\""
         << ",\"platform\":\"macOS arm64\""
@@ -801,7 +805,7 @@ int main(int argc, char** argv) {
   // Write specimens.json
   {
     std::ofstream sf(fs::path(out_dir) / "specimens.json");
-    sf << "{\"meta\":{\"vegam_version\":\"0.0.2\",\"engine\":\"C++17 native\",\"total_cases\":"
+    sf << "{\"meta\":{\"vegam_version\":\"" VEGAM_VERSION "\",\"engine\":\"C++17 native\",\"total_cases\":"
        << tasks.size() << ",\"timestamp_utc\":\"" << ts_utc << "\"},\"specimens\":[\n";
     for (std::size_t i = 0; i < specimens.size(); ++i) {
       if (i) sf << ",\n";

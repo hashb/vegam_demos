@@ -106,7 +106,7 @@ inline vegam::PlanResult planTimed(const vegam::GeometricPathPtr& path,
 
 inline vegam::PlanOptions makeOpts(const std::string& algo, int intervals = 0,
                                    double duration = 0.0, double cycle_time = 0.0) {
-  vegam::PlanOptions opts;
+  vegam::PlanOptions opts = vegam::defaultPlanOptions();
   if (algo == "toppra") opts.algorithm = vegam::PlanOptions::Algorithm::TOPPRA;
   else if (algo == "toppra3") opts.algorithm = vegam::PlanOptions::Algorithm::TOPPRA3;
   else opts.algorithm = vegam::PlanOptions::Algorithm::Auto;
@@ -1478,18 +1478,20 @@ inline CaseReport genAdversarialInvalid(uint64_t seed, bool force, SpecimenData*
                                std::make_shared<vegam::constraint::JointAcceleration>(vegam::Vector::Constant(dof, 5.0))});
     } else if (mode == 7) {
       auto path = vegam::PiecewisePolyPath::cubicSpline(wps);
-      vegam::PlanOptions opts;
+      vegam::PlanOptions opts = vegam::defaultPlanOptions();
       opts.gridpoints = (vegam::Vector(4) << 0.0, 0.5, 0.4, 1.0).finished();
       res = vegam::plan(path, {std::make_shared<vegam::constraint::JointVelocity>(vegam::Vector::Ones(dof)),
                                std::make_shared<vegam::constraint::JointAcceleration>(vegam::Vector::Ones(dof))}, opts);
     } else if (mode == 8) {
       auto path = vegam::PiecewisePolyPath::cubicSpline(wps);
-      vegam::PlanOptions opts; opts.duration = -0.5;
+      vegam::PlanOptions opts = vegam::defaultPlanOptions();
+      opts.duration = -0.5;
       res = vegam::plan(path, {std::make_shared<vegam::constraint::JointVelocity>(vegam::Vector::Ones(dof)),
                                std::make_shared<vegam::constraint::JointAcceleration>(vegam::Vector::Ones(dof))}, opts);
     } else {
       auto path = vegam::PiecewisePolyPath::cubicSpline(wps);
-      vegam::PlanOptions opts; opts.cycle_time = -0.004;
+      vegam::PlanOptions opts = vegam::defaultPlanOptions();
+      opts.cycle_time = -0.004;
       res = vegam::plan(path, {std::make_shared<vegam::constraint::JointVelocity>(vegam::Vector::Ones(dof)),
                                std::make_shared<vegam::constraint::JointAcceleration>(vegam::Vector::Ones(dof))}, opts);
     }
