@@ -1,4 +1,4 @@
-.PHONY: bench bench-quick bench-ur5e bench-plots fuzz fuzz-quick fuzz-plots fuzz-1m fuzz-1m-quick fuzz-1m-plots fuzz-serve fuzz-case
+.PHONY: bench bench-quick bench-ur5e bench-plots promo fuzz fuzz-quick fuzz-plots fuzz-1m fuzz-1m-quick fuzz-1m-plots fuzz-serve fuzz-case
 
 bench:
 	bash scripts/bench.sh all
@@ -11,6 +11,9 @@ bench-ur5e:
 
 bench-plots:
 	bash scripts/bench.sh plots
+
+promo:
+	cd promo && npm ci && ./build.sh
 
 fuzz:
 	bash scripts/fuzz.sh all

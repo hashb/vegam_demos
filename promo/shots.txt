@@ -1,0 +1,11 @@
+# demo                 warm-up s  orbit px  dolly  turn  zoom
+adhesive-dispensing    8          90        0
+arc-welding            6          -90       0
+palletizing            8          80        0
+spray-painting         8          -80       0
+robot-drawing          10         70        0
+two-robot-sync         8          -70       0
+machine-tending        6          80        0
+robot-milling          6          -80       0
+hole-drilling          6          70        0
+bin-picking            6          -70       0

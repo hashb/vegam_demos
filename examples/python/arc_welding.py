@@ -25,7 +25,7 @@ import vegam
 from common import RobotModel, checked, load_data, sample, zone_scale
 from vegam import constraint
 
-VELOCITY = np.array([3.4, 3.05, 3.14, 6.28, 6.28, 9.6])  # FANUC M-20iA
+VELOCITY = np.array([3.43, 3.31, 3.66, 7.15, 7.15, 10.6])  # Motoman MA2010
 ACCELERATION = [7, 7, 8, 18, 18, 25]
 JERK = [50, 50, 60, 150, 150, 220]
 TRAVEL = 0.012  # m/s along the seam with the arc on

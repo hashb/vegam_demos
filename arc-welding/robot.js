@@ -1,7 +1,7 @@
-// FANUC M-20iA with a welding torch: kinematics, inverse kinematics and the
-// chain for vegam. Works in the browser, in web workers and in Node.js (no
-// three.js). Joint origins, axes, travel and speeds from ROS-Industrial
-// fanuc_m20ia_support (m20ia_macro.xacro); see assets/m20ia/README.md.
+// Yaskawa Motoman MA2010 with a welding torch: kinematics, inverse kinematics
+// and the chain for vegam. Works in the browser, in web workers and in Node.js
+// (no three.js). Joint origins, axes, travel and speeds from ROS-Industrial
+// motoman_ma2010_support (ma2010_macro.xacro); see assets/ma2010/README.md.
 //
 // The robot stands on a riser at the world origin, facing +x.
 
@@ -9,12 +9,12 @@ const DEG = Math.PI / 180;
 
 // [origin xyz, axis, lower, upper, speed] per joint (rad, rad/s).
 export const JOINTS = [
-  [[0, 0, 0.525], [0, 0, 1], -2.96706, 2.96706, 3.403392],
-  [[0.15, 0, 0], [0, 1, 0], -1.745329, 2.792527, 3.054326],
-  [[0, 0, 0.79], [0, -1, 0], -3.228859, 4.766843, 3.141593],
-  [[0, 0, 0.25], [-1, 0, 0], -3.490658, 3.490658, 6.283185],
-  [[0.835, 0, 0], [0, -1, 0], -2.443461, 2.443461, 6.283185],
-  [[0.1, 0, 0], [-1, 0, 0], -4.712389, 4.712389, 9.599311],
+  [[0, 0, 0.505], [0, 0, 1], -3.1416, 3.1416, 3.4383],
+  [[0.15, 0, 0], [0, 1, 0], -1.8326, 2.7052, 3.3161],
+  [[0, 0, 0.76], [0, -1, 0], -1.5009, 2.7925, 3.6652],
+  [[0, 0, 0.2], [-1, 0, 0], -2.618, 2.618, 7.1558],
+  [[1.082, 0, 0], [0, -1, 0], -2.3562, 1.5708, 7.1558],
+  [[0, 0, 0], [-1, 0, 0], -3.6652, 3.6652, 10.6465],
 ];
 export const DOF = 6;
 export const RISER = 0.35;  // m, base_link above the floor
@@ -22,8 +22,9 @@ export const JOINT_NAMES = ['J1', 'J2', 'J3', 'J4', 'J5', 'J6'];
 export const LOWER = JOINTS.map((j) => j[2]);
 export const UPPER = JOINTS.map((j) => j[3]);
 
-// link_6 -> tool0 (flange frame, z out of the flange).
-export const TOOL0 = { xyz: [0, 0, 0], rpy: [Math.PI, -Math.PI / 2, 0] };
+// link_6_t -> flange, 0.1 m along the J6 axis (the Xacro's tool0 origin), with
+// z out of the flange as for the other robots here.
+export const TOOL0 = { xyz: [0.1, 0, 0], rpy: [Math.PI, -Math.PI / 2, 0] };
 
 // Welding torch on the flange: a straight body along the flange axis, a neck
 // bent by BEND about the flange x axis, and the contact tip with the wire
