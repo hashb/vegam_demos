@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TOPP fuzzing suite · vegam demos</title>
+  <meta name="description" content="Large-scale issue-driven TOPP fuzzing dashboard for vegam covering 12 robotics repositories, 18 stress families, a 10-invariant oracle, and live WASM specimen replay.">
+  <script src="../theme.js"></script>
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="stylesheet" href="web/style.css">
+  <link rel="canonical" href="https://demos.vegam.fyi/fuzz/">
+  <link rel="icon" href="../favicon.ico" sizes="32x32">
+  <link rel="icon" href="../assets/brand/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
+</head>
+<body>
+  <header>
+    <nav aria-label="Main">
+      <a class="brand" href="../" aria-label="vegam demos"><span class="vegam-logo" role="img" aria-label="vegam"></span></a>
+      <a href="../" class="back"><svg viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></svg>Demo gallery</a>
+      <a class="jump" href="#checks">Checks</a>
+      <a class="jump" href="#families">Families</a>
+      <a class="jump" href="#distributions">Distributions</a>
+      <a class="jump" href="#inspector">Inspector</a>
+      <a class="jump" href="#repos">Repositories</a>
+      <a href="https://github.com/hashb/vegam_demos/tree/main/fuzz" aria-label="GitHub" title="Fuzzing suite source">
+        <svg viewBox="0 0 24 24"><path d="M9 22v-3.5c-4.5 1.5-5-2-7-2.5M15 22v-3.5c0-1-.2-1.8-.8-2.3 3.8-.4 6.8-1.9 6.8-6.6 0-1.4-.5-2.5-1.4-3.5.2-1 .2-2.3-.3-3.6-1.5 0-3 .8-4 1.5a14 14 0 0 0-6.6 0c-1-.7-2.5-1.5-4-1.5-.5 1.3-.5 2.6-.3 3.6A5 5 0 0 0 3 9.6c0 4.7 3 6.2 6.8 6.6-.6.5-.8 1.3-.8 2.3"/></svg>
+      </a>
+      <button id="theme" aria-label="Change theme">
+        <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        <svg viewBox="0 0 24 24" class="moon"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <h1>TOPP fuzzing suite</h1>
+        <p class="intro" id="heroIntro">Loading fuzzing campaign results…</p>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <label>Dataset
+          <select id="datasetSelect" aria-label="Select fuzz dataset">
+            <option value="results/extended-1m" selected>Extended 1M (C++17 · 1,000,000 cases)</option>
+            <option value="results">Standard 9.3K (Python · 9,270 cases)</option>
+          </select>
+        </label>
+        <label class="file-btn" title="Drop in your own local summary.json or specimens.json">
+          Load local JSON
+          <input id="loadFile" type="file" accept="application/json,.json" hidden>
+        </label>
+      </div>
+    </div>
+
+    <section class="kpi-grid" id="kpis" aria-label="Summary metrics"></section>
+
+    <section id="checks">
+      <h2>What the fuzzer checks &amp; where failures occur</h2>
+      <p class="lead">Every feasible trajectory is verified by a 10-invariant oracle on a dense merged time grid (uniform samples plus all gridpoint knots; escalating automatically to 2,001 samples near limits or at exact controller ticks). Red and amber cards pinpoint the exact areas with failures in the active dataset.</p>
+      <div class="panel padded" id="hotspotsPanel"></div>
+      <div class="checks-grid" id="checksGrid"></div>
+      <div class="outcomes-legend panel" id="outcomesLegend"></div>
+    </section>
+
+    <section id="families">
+      <h2>Fuzzing families</h2>
+      <p class="lead">Every family targets failure modes extracted from real GitHub issues and is verified by a 10-invariant oracle.</p>
+      <div class="panel">
+        <div class="toolbar">
+          <input id="famSearch" type="search" placeholder="Filter family or issue…" aria-label="Filter families">
+          <label>Repo <select id="repoFilter" aria-label="Filter by repository"></select></label>
+          <label>Outcome
+            <select id="outcomeFilter" aria-label="Filter by outcome">
+              <option value="all">All</option>
+              <option value="failing">Has failures</option>
+              <option value="perfect">100% pass</option>
+            </select>
+          </label>
+          <label class="spacer">Sort
+            <select id="sortSelect" aria-label="Sort families">
+              <option value="failures:-1">Failures (high → low)</option>
+              <option value="pass_rate:1">Pass rate (low → high)</option>
+              <option value="ratio:-1">Worst ratio (high → low)</option>
+              <option value="p95:-1">P95 latency (high → low)</option>
+              <option value="cases:-1">Case count (high → low)</option>
+              <option value="name:1">Name (A → Z)</option>
+            </select>
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Family</th>
+                <th>Linked issues</th>
+                <th class="num">Cases</th>
+                <th>Pass rate & outcomes</th>
+                <th class="num">p50 / p95 ms</th>
+                <th class="num">Worst ratio</th>
+                <th class="num">Inspect</th>
+              </tr>
+            </thead>
+            <tbody id="famRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="distributions">
+      <h2>Limit tightness &amp; latency distributions</h2>
+      <p class="lead">Sampled dense peak ratios relative to declared limits (dashed red line = 1.000) and solve time vs problem size. Click outlined scatter points to open the specimen in the live inspector.</p>
+      <div class="pair">
+        <div class="panel padded">
+          <div class="row">
+            <h3>Peak limit ratios</h3>
+            <div style="display:flex;gap:8px">
+              <select id="histMetric" aria-label="Limit ratio metric">
+                <option value="v_ratio">Velocity</option>
+                <option value="a_ratio" selected>Acceleration</option>
+                <option value="j_ratio">Jerk (TOPPRA3)</option>
+              </select>
+              <select id="histZoom" aria-label="Histogram range">
+                <option value="zoom" selected>Near 1.000</option>
+                <option value="full">Full range</option>
+              </select>
+            </div>
+          </div>
+          <div id="histPlot"></div>
+          <div class="legend">
+            <span style="--c:var(--blue)">≤ 1.000</span>
+            <span style="--c:var(--warn)">1.000–1.005 (margin)</span>
+            <span style="--c:var(--fail)">&gt; 1.005 (violation)</span>
+          </div>
+        </div>
+        <div class="panel padded">
+          <div class="row">
+            <h3>Solve latency vs complexity</h3>
+            <label><input id="scatterLog" type="checkbox" checked> Log Y</label>
+          </div>
+          <div id="scatterPlot"></div>
+          <div class="legend">
+            <span style="--c:var(--blue)">PASS</span>
+            <span style="--c:var(--teal)">EXPECTED_REJECT</span>
+            <span style="--c:var(--warn)">SOLVER_FAIL</span>
+            <span style="--c:var(--fail)">ORACLE_FAIL</span>
+            <span style="--c:var(--purple)">EXCEPTION</span>
+          </div>
+        </div>
+      </div>
+      <div class="panel status-strip" id="statusStrip"></div>
+      <div class="static-links">
+        <a class="static-card" id="overviewLink" href="results/extended-1m/overview.png" data-plot-img="results/extended-1m/overview.png" data-plot-title="TOPP Fuzzing Overview (overview.png)">
+          <div>Overview figure<span>4-panel summary: outcomes, latency, limit ratios, complexity</span></div>
+          <span>View PNG ↗</span>
+        </a>
+        <a class="static-card" id="matrixLink" href="results/extended-1m/issues_matrix.png" data-plot-img="results/extended-1m/issues_matrix.png" data-plot-title="12-Repository Issue Coverage (issues_matrix.png)">
+          <div>Repository issue matrix<span>Audited issues, fuzz volume, and pass rate across 12 repos</span></div>
+          <span>View PNG ↗</span>
+        </a>
+      </div>
+    </section>
+
+    <section id="inspector">
+      <h2>Live WASM case inspector</h2>
+      <p class="lead">Inspect failures, near-limit outliers, and representative trajectories across every family. Joint-limit specimens re-solve live in WebAssembly; torque, position-bounded, and invalid specimens show native Python diagnostics.</p>
+      <div class="panel">
+        <div class="toolbar inspector-bar">
+          <label>Filter <select id="specFilter" aria-label="Filter cases"></select></label>
+          <select id="specSelect" class="spec-select" aria-label="Select curated specimen" hidden></select>
+          <div class="case-nav" id="caseNav">
+            <div class="stepper" role="group" aria-label="Step through cases">
+              <button id="casePrevBtn" type="button" title="Previous case" disabled>←</button>
+              <span id="casePosLabel" class="case-pos">—</span>
+              <button id="caseNextBtn" type="button" title="Next case" disabled>→</button>
+            </div>
+            <button id="caseRandBtn" type="button" title="Load a random case in this filter" disabled>Random</button>
+            <button id="browseFailsBtn" type="button" title="Open paginated failure list" hidden>List</button>
+            <input id="caseIdInput" type="search" placeholder="Jump: #idx, fam#k, or ID" aria-label="Jump to any case ID">
+          </div>
+          <label class="joint-pick">Joint <select id="jointSelect" aria-label="Joint to display"></select></label>
+        </div>
+        <div class="ondemand-note" id="onDemandMsg" hidden></div>
+        <div class="inspector-idbar" id="inspectorIdBar"></div>
+        <div class="inspector-meta" id="inspectorMeta"></div>
+        <div class="inspector-explain" id="inspectorExplain" hidden></div>
+        <div class="traces-grid" id="tracesGrid"></div>
+      </div>
+      <p class="note">Tolerance bands: dense check tolerance is 0.5% for joint limits and 2% for controller-tick finite-difference realizability and analytical tool/torque constraints. Dashed red lines mark declared symmetric ±limits.</p>
+    </section>
+
+    <section id="repos">
+      <h2>12-repository issue coverage</h2>
+      <p class="lead">Verified TOPP, TOTG, Ruckig, and time-parameterization issues audited from GitHub and mapped directly to executable fuzz families.</p>
+      <div class="repo-grid" id="repoGrid"></div>
+    </section>
+
+    <footer>
+      <a href="../">← Demo gallery</a>
+      <a href="../benchmarks/">Benchmarks</a>
+      <a id="summaryJsonLink" href="results/extended-1m/summary.json">summary.json</a>
+      <a id="summaryCsvLink" href="results/extended-1m/summary.csv">summary.csv</a>
+      <a id="specimensJsonLink" href="results/extended-1m/specimens.json">specimens.json</a>
+      <a href="https://github.com/hashb/vegam_demos/tree/main/fuzz">README ↗</a>
+    </footer>
+  </main>
+
+  <dialog id="plotDialog" aria-labelledby="plotDialogTitle">
+    <div class="row">
+      <h3 id="plotDialogTitle"></h3>
+      <button id="plotDialogClose" type="button">Close</button>
+    </div>
+    <img id="plotDialogImg" alt="">
+  </dialog>
+
+  <dialog id="failuresDialog" aria-labelledby="failuresDialogTitle">
+    <div class="row">
+      <h3 id="failuresDialogTitle">All logged failures</h3>
+      <button id="failuresDialogClose" type="button">Close</button>
+    </div>
+    <div class="failures-toolbar">
+      <label>Family <select id="failFamFilter" aria-label="Filter failures by family"><option value="">All families</option></select></label>
+      <label>Outcome <select id="failOutFilter" aria-label="Filter failures by outcome">
+        <option value="">All failure outcomes</option>
+        <option value="ORACLE_FAIL">ORACLE_FAIL</option>
+        <option value="SOLVER_FAIL">SOLVER_FAIL</option>
+        <option value="EXCEPTION">EXCEPTION</option>
+      </select></label>
+      <span class="spacer"></span>
+      <span id="failPageInfo" style="font-size:12.5px;color:var(--muted)">—</span>
+      <button id="failPrevPageBtn" type="button" disabled>← Prev</button>
+      <button id="failNextPageBtn" type="button" disabled>Next →</button>
+    </div>
+    <div class="failures-table-wrap">
+      <table class="failures-table">
+        <thead>
+          <tr>
+            <th>Case ID</th>
+            <th>Outcome</th>
+            <th>Status / checks</th>
+            <th>Ratios</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="failuresTbody"></tbody>
+      </table>
+    </div>
+  </dialog>
+
+  <script type="module" src="web/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+id,name,cases,passed,expected_reject,solver_fail,oracle_fail,exception,pass_rate_pct,p50_ms,p95_ms,max_ms,worst_v_ratio,worst_a_ratio,worst_j_ratio,worst_aux_ratio,wasm_replayable
+hairpin_reversals,Hairpin reversals,80000,80000,0,0,0,0,100,2.2166,11.314,57.231,1.0001,1.00011,1.0001,,True
+micro_motions,Micro motions,75000,75000,0,0,0,0,100,1.3108,6.9109,71.26,0.0942027,1.0001,1.0001,,True
+stationary_and_duplicates,Stationary & duplicates,75000,74260,0,102,0,638,99.0133,1.0836,5.9731,1259.7,1.0001,1.00011,1.0001,,True
+singularity_jumps,Singularity IK jumps,30000,30000,0,0,0,0,100,17.651,73.092,237.12,1.0001,1.00011,1.0001,,True
+dense_smooth_knots,Dense smooth knots,20000,20000,0,0,0,0,100,3.92,59.447,267.62,1.0001,1.0001,1.00009,,True
+limit_overshoot_enforcement,Limit overshoot,85000,85000,0,0,0,0,100,1.4643,5.9145,47.65,1.00046,1.00026,1.0001,,True
+scaling_and_stiff_ratios,Scaling & stiff ratios,75000,75000,0,0,0,0,100,2.7875,7.3161,29.562,1.0001,1.00011,1.00011,,True
+boundary_acceleration_vibration,Boundary acceleration,75000,75000,0,0,0,0,100,3.1092,6.8068,33.765,1.0001,1.00011,1.0001,,True
+franka_1khz_cycle_quantize,FR3 1 kHz quantization,70000,69999,0,0,1,0,99.9986,4.2667,12.441,68.882,1.0001,1.0001,1.00004,,True
+path_varying_limits,Path-varying limits,70000,69968,0,0,32,0,99.9543,6.878,19.325,61.782,1.01415,1.00844,1.00011,,True
+cartesian_tool_and_redundant,Cartesian tool & 7-DOF,25000,25000,0,0,0,0,100,10.349,27.142,70.365,1.0001,1.00011,1.0001,1.00023,False
+dynamic_torque_and_rate,Torque & torque rate,30000,30000,0,0,0,0,100,3.7228,8.2957,37.089,1.0001,,,1.0001,False
+target_duration_sd,Target duration (SD),75000,56250,18750,0,0,0,100,2.6419,6.4141,22.358,0.869561,0.756132,0.657381,,True
+bimanual_and_action_chunks,Bimanual & action chunks,5000,5000,0,0,0,0,100,78.455,2206.7,10922,1.00009,1.0001,1.0001,,True
+position_bounded_blending,Position-bounded blending,30000,30000,0,0,0,0,100,15.807,44.4,207.81,1.0001,1.00011,1.0001,,False
+monotonicity_and_invariance,Metamorphic invariance,60000,60000,0,0,0,0,100,3.4135,7.8564,51.075,1.0001,1.00011,1.0001,,True
+adversarial_invalid_inputs,Adversarial invalid inputs,60000,0,60000,0,0,0,100,0.071294,4.3971,27.044,,,,,False
+toppra_vs_toppra3_parity,TOPPRA vs TOPPRA3,60000,60000,0,0,0,0,100,5.5587,15.764,86.577,1.0001,1.00011,1.0001,,True

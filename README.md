@@ -22,6 +22,15 @@ Run [`make bench`](benchmarks/#reproduce) to measure all six workloads locally,
 or `make bench-plots` to redraw all seven plots from
 the published CSVs with just Make and [uv](https://docs.astral.sh/uv/).
 
+[Open the TOPP fuzzing suite](https://demos.vegam.fyi/fuzz/)
+to explore the **1,000,000-case** native C++17 extended suite and **9,270-case**
+Python suite across 18 families grounded in 77 verified GitHub issues from 12
+robotics repositories (`toppra`, `moveit2`, `moveit1`, `tesseract_planning`,
+`ruckig`, `drake`, `franka-control`, `MPlib`, `pyroboplan`, `dimos`, `RoboTwin`,
+and `roboplan`), with interactive distributions and live WebAssembly specimen
+replay. Run [`make fuzz-1m`](fuzz/README.md) or `make fuzz` locally, or
+`make fuzz-1m-plots` / `make fuzz-plots` to redraw the static figures.
+
 ## Demos
 
 <table>

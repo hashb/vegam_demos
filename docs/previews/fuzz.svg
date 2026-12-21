@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="350" viewBox="0 0 500 350">
+  <rect width="500" height="350" fill="#eaf1fa"/>
+  <g font-family="system-ui,sans-serif" font-weight="600" font-size="18" fill="#182b46">
+    <text x="36" y="48" font-size="22">TOPP fuzzing suite</text>
+    <text x="36" y="77" font-weight="400" fill="#506780">1,000,000 cases · 18 families · 12 repos · vegam v0.0.2</text>
+    <text x="36" y="124">Pass rate</text>
+    <text x="36" y="182">Families at 100%</text>
+    <text x="36" y="240">Median latency</text>
+    <text x="36" y="298">Throughput</text>
+    <g text-anchor="end">
+      <text x="464" y="124">99.92%</text>
+      <text x="464" y="182">15 / 18</text>
+      <text x="464" y="240">3.03 ms</text>
+      <text x="464" y="298">1,552 /s</text>
+    </g>
+  </g>
+  <path d="M36 142h428M36 200h428M36 258h428M36 316h428" stroke-width="14" stroke="#d9e3f0"/>
+  <rect x="36" y="135" width="427.67" height="14" fill="#226ce1"/>
+  <rect x="36" y="193" width="356.67" height="14" fill="#008b82"/>
+  <rect x="36" y="251" width="118.0" height="14" fill="#8852db"/>
+  <rect x="36" y="309" width="320.0" height="14" fill="#de6324"/>
+</svg>
