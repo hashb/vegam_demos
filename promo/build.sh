@@ -51,12 +51,13 @@ build() {  # suffix shots-file size query output
   done | xargs -P "$JOBS" -I{} sh -c '{}' || {
     echo "build.sh: some demos failed to record (see above). Run build.sh again to record just those, with fewer JOBS if WebGL failed." >&2; exit 1; }
   # 2. Frames, split across JOBS browsers.
-  local step=$(( (N + JOBS - 1) / JOBS ))
+  local step=$(( (N + JOBS - 1) / JOBS )) pids=() ok=1
   for j in $(seq 0 $((JOBS - 1))); do
     node "$HERE/render.mjs" "http://127.0.0.1:$PORT/promo/index.html?bpm=$BPM$query" "$frames" $((j * step)) $(((j + 1) * step)) &
+    pids+=($!)
   done
-  local ok=1
-  for p in $(jobs -p); do wait "$p" || ok=0; done
+  # Wait for the renders only: the web server is a background job too and never exits.
+  for p in "${pids[@]}"; do wait "$p" || ok=0; done
   [ $ok = 1 ] || { echo "build.sh: rendering failed (see above); try fewer JOBS" >&2; exit 1; }
   # 3. Video with the music.
   ffmpeg -y -loglevel error -framerate 30 -i "$frames/f%05d.jpg" -i "$BUILD/music.wav" \
