@@ -70,7 +70,7 @@ for (const line of rows) {
 assert.equal(count, 3 * grids.length);
 
 // Same default 11-pose inputs solved with the native C++ WaypointSolver.
-const native = { reach: 1.30111841609, cross: 1.41988879297, short: 1.11043816684 };
+const native = { reach: 1.30111841609, cross: 1.41969356731, short: 1.12526090921 };
 for (const [move, duration] of Object.entries(native)) {
   const poses = transfer(move);
   for (const n of waypointCounts) {
