@@ -1,6 +1,7 @@
 // Shared headless Chrome setup for record.mjs and render.mjs.
 //
 // - WebGL runs on SwiftShader (CPU) unless GPU=1, so frames come out the same on any machine.
+//   With GPU=1 Chrome uses the GPU (Metal on macOS) and falls back to SwiftShader if it can't.
 // - Imports from cdn.jsdelivr.net are served from this folder's node_modules, pinned in
 //   package.json to the versions the demo pages import, so a render works offline too.
 // - Requests to any other host (analytics, fonts) are dropped.
@@ -15,9 +16,15 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'te
 
 export async function launch(width, height) {
   const args = ['--hide-scrollbars', '--no-sandbox', '--enable-webgl', '--ignore-gpu-blocklist'];
-  if (process.env.GPU !== '1') args.push('--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader');
+  if (process.env.GPU !== '1') args.push('--use-gl=angle', '--use-angle=swiftshader');
+  else if (process.platform === 'darwin') args.push('--use-angle=metal', '--enable-gpu');
+  else args.push('--enable-gpu');
+  args.push('--enable-unsafe-swiftshader');
   return puppeteer.launch({
-    executablePath: process.env.CHROME || undefined, headless: 'shell', args, protocolTimeout: 900000,
+    // The GPU path uses Chrome's full headless mode: the slimmer headless shell often has no GPU
+    // WebGL on macOS.
+    executablePath: process.env.CHROME || undefined, headless: process.env.GPU === '1' ? true : 'shell',
+    args, protocolTimeout: 900000,
     defaultViewport: { width, height, deviceScaleFactor: 1 },
   });
 }
@@ -41,6 +48,10 @@ export async function openPage(browser, { theme = 'dark', log = true } = {}) {
     if (!/^(http:\/\/127\.0\.0\.1|data:|blob:)/.test(u)) return req.abort();
     req.continue();
   });
-  if (log) page.on('pageerror', (e) => console.error('pageerror', e.message.slice(0, 500)));
+  page.webglFailed = false;
+  page.on('pageerror', (e) => {
+    if (/WebGL context/i.test(e.message)) page.webglFailed = true;
+    if (log) console.error('pageerror', e.message.slice(0, 500));
+  });
   return page;
 }

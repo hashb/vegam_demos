@@ -17,6 +17,7 @@ const BLUE = '#7fb0ff', ORANGE = '#e8875f', INK = '#f2f1ee', DIM = 'rgba(232,234
 const cv = document.getElementById('gl');
 cv.width = W; cv.height = H;
 const gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false, premultipliedAlpha: false });
+if (!gl) throw new Error('fx.js: could not create a WebGL context');
 const tc = document.createElement('canvas'); tc.width = W; tc.height = H;
 const ctx = tc.getContext('2d');
 

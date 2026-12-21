@@ -12,7 +12,8 @@ const browser = await launch(vertical ? 1080 : 1920, vertical ? 1920 : 1080);
 const page = await openPage(browser);
 page.on('console', (m) => m.type() === 'error' && console.error(m.text().slice(0, 400)));
 await page.goto(url, { waitUntil: 'load' });
-await page.evaluate(() => window.ready);
+await page.evaluate(() => window.ready).catch(() => {});
+if (page.webglFailed || !(await page.evaluate(() => window.TOTAL_FRAMES))) { console.error('render: no WebGL context; try again with fewer JOBS'); process.exit(1); }
 const end = Math.min(+to, await page.evaluate(() => window.TOTAL_FRAMES));
 for (let i = +from; i < end; i++) {
   await page.evaluate((k) => window.renderFrame(k), i);

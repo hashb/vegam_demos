@@ -63,4 +63,10 @@ for (let i = 0; i < n; i++) {
   await page.screenshot({ path: path.join(outDir, `f${String(i).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 92 });
 }
 await browser.close();
+if (page.webglFailed) {
+  // Frames from a page without WebGL are blank: drop them so the next build records the clip again.
+  fs.rmSync(outDir, { recursive: true, force: true });
+  console.error(`${outDir}: the page could not create a WebGL context; try again with fewer JOBS`);
+  process.exit(1);
+}
 console.log(outDir, n, 'frames');

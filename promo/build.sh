@@ -14,6 +14,12 @@ HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$HERE")
 JOBS=${1:-3}; FORMAT=${2:-both}; PORT=${PORT:-8765}; BPM=${BPM:-84}
 BUILD="$HERE/build"; mkdir -p "$BUILD/fonts"
 
+# Check the tools first, so a missing one doesn't stop the build halfway.
+python3 -c 'import numpy, scipy' 2>/dev/null || {
+  echo "build.sh: music.py needs numpy and scipy: python3 -m pip install -r requirements.txt" >&2; exit 1; }
+for t in node ffmpeg curl; do command -v $t >/dev/null || { echo "build.sh: $t not found" >&2; exit 1; }; done
+[ -d "$HERE/node_modules/puppeteer" ] || { echo "build.sh: run npm ci in promo/ first" >&2; exit 1; }
+
 # Fonts (SIL Open Font License): Inter and JetBrains Mono from Google Fonts.
 font() {  # family weight file
   [ -s "$BUILD/fonts/$3" ] && return
@@ -42,13 +48,16 @@ build() {  # suffix shots-file size query output
     [ -z "$demo" ] && continue
     [ -s "$foot/$demo/f00149.jpg" ] && continue
     echo "node '$HERE/record.mjs' http://127.0.0.1:$PORT/$demo/ '$foot/$demo' --warm $warm --orbit $orbit --dolly $dolly --turn ${turn:-0} --zoom ${zoom:-0} $size"
-  done | xargs -P "$JOBS" -I{} sh -c '{}'
+  done | xargs -P "$JOBS" -I{} sh -c '{}' || {
+    echo "build.sh: some demos failed to record (see above). Run build.sh again to record just those, with fewer JOBS if WebGL failed." >&2; exit 1; }
   # 2. Frames, split across JOBS browsers.
   local step=$(( (N + JOBS - 1) / JOBS ))
   for j in $(seq 0 $((JOBS - 1))); do
     node "$HERE/render.mjs" "http://127.0.0.1:$PORT/promo/index.html?bpm=$BPM$query" "$frames" $((j * step)) $(((j + 1) * step)) &
   done
-  wait
+  local ok=1
+  for p in $(jobs -p); do wait "$p" || ok=0; done
+  [ $ok = 1 ] || { echo "build.sh: rendering failed (see above); try fewer JOBS" >&2; exit 1; }
   # 3. Video with the music.
   ffmpeg -y -loglevel error -framerate 30 -i "$frames/f%05d.jpg" -i "$BUILD/music.wav" \
     -c:v libx264 -preset slow -crf 21 -maxrate 9M -bufsize 18M -pix_fmt yuv420p \

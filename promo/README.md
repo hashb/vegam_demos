@@ -7,6 +7,7 @@ vertical for phones (1080x1920). Both run at 30 fps.
 ```sh
 cd promo
 npm ci
+python3 -m pip install -r requirements.txt   # numpy and scipy, for the music
 ./build.sh 4 both   # 4 browsers at a time
 ```
 
@@ -46,8 +47,10 @@ is wide, so the vertical cut crops its landscape footage instead (`VCROP` in
 `fx.js`).
 
 Both browsers use SwiftShader for WebGL so that frames match across machines.
-Set `GPU=1` to use the GPU instead, which is much faster but can differ in
-small details. Imports from jsDelivr are served from `node_modules` at the
+Set `GPU=1` to use the GPU instead (Metal on macOS), which is much faster
+but can differ in small details. If a page can't get a WebGL context, that
+clip or range fails and the build stops; run it again with fewer JOBS, and it
+redoes only what's missing. Imports from jsDelivr are served from `node_modules` at the
 versions pinned in `package.json`, and requests to any other host are dropped.
 
 ## Sources for the words and numbers
