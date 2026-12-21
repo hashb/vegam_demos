@@ -1,5 +1,5 @@
 {
- "source": "hashb/vegam 6a209678338a1d10a1f242a375d5e2da9766b7ef examples/ur5e/ur5e.urdf",
+ "source": "hashb/vegam 6eaf7eaa51fb54a71ab8d612c825c925afa00ef8 examples/ur5e/ur5e.urdf",
  "generator": "tests/fixtures/make_dynamics_fixtures.py, Pinocchio 4.1.0",
  "tip": "tool0",
  "gravity": [

@@ -14,7 +14,7 @@ else()
   if(DEFINED vegam_VERSION)
     set(VEGAM_FUZZ_VERSION "${vegam_VERSION}")
   else()
-    set(VEGAM_FUZZ_VERSION "0.0.3")
+    set(VEGAM_FUZZ_VERSION "0.0.4")
   endif()
 endif()
 

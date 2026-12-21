@@ -19,7 +19,7 @@
 #include "families.hpp"
 
 #ifndef VEGAM_VERSION
-#define VEGAM_VERSION "0.0.3"
+#define VEGAM_VERSION "0.0.4"
 #endif
 
 namespace fs = std::filesystem;

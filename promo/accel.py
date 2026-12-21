@@ -1,7 +1,7 @@
 """Joint 3 acceleration for the "Up to third order" plot: the README example path,
 timed with velocity and acceleration limits, then with a jerk limit added.
 
-    pip install pyvegam==0.0.3 numpy
+    pip install pyvegam==0.0.4 numpy
     python promo/accel.py promo/accel.json
 """
 

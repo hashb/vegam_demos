@@ -33,8 +33,8 @@
     svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none }
     h1,h2,p { margin:0 }
     header { border-bottom:1px solid var(--line) }
-    nav,main { width:min(1200px,92%); margin:auto }
-    nav, nav a, button, .intro, h2, .robot { display:flex; align-items:center; gap:8px }
+    nav,main,footer { width:min(1200px,92%); margin:auto }
+    nav, nav a, button, .intro, h2, .robot, footer { display:flex; align-items:center; gap:8px }
     nav { min-height:68px; gap:26px; font-size:14px; font-weight:500 }
     .brand { font-size:26px; letter-spacing:-.045em; font-weight:730; margin-right:auto }
     nav a:hover, button:hover { color:var(--vegam) }
@@ -61,6 +61,10 @@
     .description p { font-size:15px; line-height:1.58; margin:10px 0 22px; text-wrap:pretty }
     .robot { margin-top:auto; padding-top:16px; border-top:1px solid var(--line); font-size:13px; font-weight:550; color:var(--muted) }
     .robot svg { color:var(--vegam) }
+    footer { gap:28px; border-top:1px solid var(--line); font-size:14px; color:var(--muted); padding:30px 0 }
+    footer .brand { margin-right:0 }
+    footer > span { margin-right:auto }
+    footer a:hover { color:var(--vegam) }
     @media (max-width:960px) {
       .gallery { gap:14px }
       .description { padding:16px }
@@ -72,11 +76,13 @@
       .description { padding:20px }
       nav { min-height:58px; gap:16px }
       .intro p { font-size:16px }
+      footer { flex-wrap:wrap; gap:16px }
     }
     @media (max-width:500px) {
       nav a:not(.brand) span { display:none }
       nav { gap:22px }
-      main,nav { width:90% }
+      main,nav,footer { width:90% }
+      footer > span { width:100%; margin-right:0 }
     }
   </style>
   <script defer src="https://umi.chenna.me/xyz.js" data-website-id="aea23259-b0ff-4b85-9cd6-de4565e4221b"></script>
@@ -237,7 +243,7 @@
         </div>
       </a>
       <a class="card" href="benchmarks/">
-        <img width="500" height="350" src="docs/previews/benchmarks.svg" alt="At 321 points, vegam v0.0.3 produces constant-acceleration output 15.65 times faster than TOPPRA Python">
+        <img width="500" height="350" src="docs/previews/benchmarks.svg" alt="At 321 points, vegam v0.0.4 produces constant-acceleration output 13.20 times faster than TOPPRA Python">
         <div class="description">
           <h2>Trajectory benchmarks <svg aria-hidden="true"><use href="#arrow"/></svg></h2>
           <p>Replay a move with live joint traces. Change the grid size to compare four engines and see how TOPPRA3 limits jerk.</p>
@@ -254,6 +260,14 @@
       </a>
     </div>
   </main>
+  <footer>
+    <a class="brand" href="https://vegam.fyi/" aria-label="vegam home"><span class="vegam-logo" role="img" aria-label="vegam"></span></a>
+    <span>© 2026 <a href="https://chenna.me">Chenna Kautilya</a> · MIT</span>
+    <a href="benchmarks/">Benchmarks</a>
+    <a href="fuzz/">Fuzzing</a>
+    <a href="https://docs.vegam.fyi/">Documentation</a>
+    <a href="https://github.com/hashb/vegam_demos">GitHub</a>
+  </footer>
   <script>
     const motion = document.getElementById('motion');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');

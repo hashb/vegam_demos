@@ -6,7 +6,7 @@ const moves = {
 };
 
 export const grids = [41, 81, 161, 321, 481, 641, 801];
-export const waypointCounts = [5, 9, 11];
+export const waypointCounts = [5, 9, 11, 21];
 export const jerkLimit = 200;
 const uniform = n => Array.from({length: n}, (_, i) => i / (n - 1));
 const clamp = t => Math.max(0, Math.min(1, t));
