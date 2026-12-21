@@ -131,7 +131,7 @@ void main(){
   vec3 trgb = vec3(tr.r, tg.g, tb.b);
   float ta = tg.a;
   vec3 tglow = textureLod(uT, vUv, 3.).rgb*.55 + textureLod(uT, vUv, 4.5).rgb*.55 + textureLod(uT, vUv, 6.).rgb*.4;
-  col *= mix(1., smoothstep(1.1, .2, length(d*vec2(1.15,1.))), uVig);   // vignette the picture only
+  col *= mix(1., smoothstep(1.4, .35, length(d*vec2(1.15,1.))), uVig);   // vignette the picture only
   col = col*(1.-ta) + trgb;
   col += tglow*uTGlow*vec3(.6,.75,1.);
   col += (hash(vUv*vec2(1931.,1087.)+fract(uTime*7.31)*91.)-.5)*uGrain;
@@ -258,7 +258,7 @@ function scrim(kind, a) {
   ctx.save();
   let g;
   if (kind === 'bottom') { g = ctx.createLinearGradient(0, H, 0, H * 0.45); g.addColorStop(0, `rgba(4,6,10,${0.86 * a})`); g.addColorStop(1, 'rgba(4,6,10,0)'); }
-  else { g = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, Math.max(W, H) * 0.55); g.addColorStop(0, `rgba(4,6,10,${0.7 * a})`); g.addColorStop(1, `rgba(4,6,10,${0.25 * a})`); }
+  else { g = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, Math.max(W, H) * 0.55); g.addColorStop(0, `rgba(4,6,10,${0.7 * a})`); g.addColorStop(1, `rgba(4,6,10,${0.12 * a})`); }
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
 }
 
@@ -560,7 +560,7 @@ window.renderFrame = async (i) => {
   const bp = beatPulse(T);
   draw(P.post, null, {
     uCA: 0.4 + 1.1 * bp + (enter ? 1.8 * Math.sin(Math.PI * t / enter.dur) : 0),
-    uBloom: 0.45 + 0.35 * bp, uGrain: 0.045, uVig: 0.9,
+    uBloom: 0.45 + 0.35 * bp, uGrain: 0.045, uVig: 0.3,
     uFlash: val(po.flash, t, 0), uFade: Math.max(val(po.fade, t, 0), 1 - clamp(T / 0.35)),
     uTime: T, uTG: val(po.tg, t, 0), uTGlow: val(po.tglow, t, 0.5),
   }, { uS: RT.s.t, uT: TX.text });
