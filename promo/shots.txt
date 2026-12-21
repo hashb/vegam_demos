@@ -1,0 +1,11 @@
+# demo                 warm-up s  orbit px  dolly
+adhesive-dispensing    8          90        -500
+arc-welding            6          -90       -400
+palletizing            8          80        -400
+spray-painting         8          -80       -500
+robot-drawing          10         70        -500
+two-robot-sync         8          -70       -300
+machine-tending        6          80        -400
+robot-milling          6          -80       -500
+hole-drilling          6          70        -400
+bin-picking            6          -70       -400

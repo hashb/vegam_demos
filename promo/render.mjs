@@ -1,0 +1,20 @@
+// Renders frames [FROM, TO) of the promo compositor (index.html + fx.js) to JPEGs.
+//   node render.mjs URL OUT_DIR FROM TO
+import path from 'node:path';
+import fs from 'node:fs';
+import { launch, openPage } from './browser.mjs';
+
+const [url, out, from, to] = process.argv.slice(2);
+fs.mkdirSync(out, { recursive: true });
+const browser = await launch(1920, 1080);
+const page = await openPage(browser);
+page.on('console', (m) => m.type() === 'error' && console.error(m.text().slice(0, 400)));
+await page.goto(url, { waitUntil: 'load' });
+await page.evaluate(() => window.ready);
+const end = Math.min(+to, await page.evaluate(() => window.TOTAL_FRAMES));
+for (let i = +from; i < end; i++) {
+  await page.evaluate((k) => window.renderFrame(k), i);
+  await page.screenshot({ path: path.join(out, `f${String(i).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 94 });
+}
+await browser.close();
+console.log('frames', from, 'to', end);
