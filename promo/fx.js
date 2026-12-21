@@ -455,7 +455,7 @@ shot(21.6, 24.0, {
   text(t) {
     const o = L.speed;
     const out = seg(t, 2.25, 2.4);
-    text('0.24 ms', W / 2, o.big, { size: o.bsize, weight: 800, ls: -0.05, max: W - 100, alpha: eo(seg(t, 0.12, 0.27)) * (1 - out), blur: (1 - eo(seg(t, 0.12, 0.32))) * 20 });
+    text('0.20 ms', W / 2, o.big, { size: o.bsize, weight: 800, ls: -0.05, max: W - 100, alpha: eo(seg(t, 0.12, 0.27)) * (1 - out), blur: (1 - eo(seg(t, 0.12, 0.32))) * 20 });
     lines(o.sub, W / 2, o.suby, o.slh, t, 0.35, 0.75, out, { size: o.ssize, weight: 500, color: DIM });
     lines(o.blue, W / 2, o.bluey, o.blh, t, 0.6, 1.0, out, { size: o.blsize, weight: 600, color: BLUE });
     lines(o.foot, W / 2, o.footy, o.flh, t, 0.8, 1.15, out, { size: o.fsize, weight: 500, color: 'rgba(214,219,229,.85)', ls: 0 });

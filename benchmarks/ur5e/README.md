@@ -15,14 +15,14 @@ for Cross across all four libraries.
 
 | Library | Preprocessing (ms) | Solving (ms) | Construction (ms) | Sampling (ms) | Total (ms) | Duration (s) |
 |---|---:|---:|---:|---:|---:|---:|
-| vegam | 0.101 | 0.162 | 0.014 | 0.013 | **0.289** | 1.779 |
-| TOPPRA Python | 0.397 | 2.147 | 0.240 | 0.023 | 2.803 | 1.779 |
-| TOPPRA C++ | 0.190 | 0.218 | 20.517 | 0.095 | 21.006 | 1.779 |
-| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.097 | 0.217 | 0.036 | 0.044 | 0.394 | 1.779 |
+| vegam | 0.056 | 0.140 | 0.012 | 0.010 | **0.220** | 1.779 |
+| TOPPRA Python | 0.284 | 2.053 | 0.211 | 0.020 | 2.573 | 1.779 |
+| TOPPRA C++ | 0.160 | 0.203 | 19.665 | 0.079 | 20.110 | 1.779 |
+| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.064 | 0.202 | 0.033 | 0.039 | 0.337 | 1.779 |
 
 The largest difference comes from constructing the cubic. At 801 grid points,
-the baseline and patched C++ builds took 0.534 ms and 0.523 ms to compute
-path speeds. Fitting the output spline took **287.088 ms vs 0.088 ms**.
+the baseline and patched C++ builds took 0.502 ms and 0.498 ms to compute
+path speeds. Fitting the output spline took **301.648 ms vs 0.082 ms**.
 The [patch](https://github.com/hashb/toppra/pull/5) replaces repeated
 dense factorizations with one tridiagonal solve across joints and uses Horner's
 method for evaluation.
@@ -33,10 +33,10 @@ method for evaluation.
 
 | Library at 321 points | Preprocessing (ms) | Solving (ms) | Construction (ms) | Sampling (ms) | Total (ms) | Duration (s) |
 |---|---:|---:|---:|---:|---:|---:|
-| vegam | 0.072 | 0.153 | 0.002 | 0.014 | **0.239** | 1.779 |
-| TOPPRA Python | 0.334 | 2.213 | 0.159 | 0.555 | 3.271 | 1.779 |
-| TOPPRA C++ | 0.185 | 0.221 | 0.003 | 0.078 | 0.482 | 1.779 |
-| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.080 | 0.215 | 0.003 | 0.044 | 0.339 | 1.779 |
+| vegam | 0.050 | 0.135 | 0.002 | 0.011 | **0.199** | 1.779 |
+| TOPPRA Python | 0.268 | 2.168 | 0.149 | 0.531 | 3.107 | 1.779 |
+| TOPPRA C++ | 0.161 | 0.202 | 0.002 | 0.073 | 0.439 | 1.779 |
+| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.065 | 0.201 | 0.002 | 0.041 | 0.307 | 1.779 |
 
 ## Reading the results
 

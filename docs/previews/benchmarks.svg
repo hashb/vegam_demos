@@ -8,15 +8,15 @@
     <text x="36" y="238">TOPPRA C++</text>
     <text x="36" y="296">TOPPRA Python</text>
     <g text-anchor="end">
-      <text x="464" y="122">13.66×</text>
-      <text x="464" y="180">9.66×</text>
-      <text x="464" y="238">6.79×</text>
+      <text x="464" y="122">15.65×</text>
+      <text x="464" y="180">10.12×</text>
+      <text x="464" y="238">7.07×</text>
       <text x="464" y="296">1×</text>
     </g>
   </g>
   <path d="M36 140h428M36 198h428M36 256h428M36 314h428" stroke-width="14" stroke="#d9e3f0"/>
   <rect x="36" y="133" width="428" height="14" fill="#226ce1"/>
-  <rect x="36" y="191" width="302.80" height="14" fill="#008b82"/>
-  <rect x="36" y="249" width="212.78" height="14" fill="#8852db"/>
-  <rect x="36" y="307" width="31.34" height="14" fill="#de6324"/>
+  <rect x="36" y="191" width="276.83" height="14" fill="#008b82"/>
+  <rect x="36" y="249" width="193.39" height="14" fill="#8852db"/>
+  <rect x="36" y="307" width="27.35" height="14" fill="#de6324"/>
 </svg>

@@ -57,7 +57,7 @@ versions pinned in `package.json`, and requests to any other host are dropped.
 
 - Copy: [vegam.fyi](https://vegam.fyi/) and the
   [vegam README](https://github.com/hashb/vegam).
-- "0.24 ms": the median compute time of vegam v0.0.3 for a UR5e move in
+- "0.20 ms": the median compute time of vegam v0.0.3 for a UR5e move in
   [benchmarks/ur5e](../benchmarks/ur5e/) (constant-acceleration output,
   321 grid points, 60 trials, Apple M4 Max). "Fastest of four TOPP-RA
   engines at every grid size tested" is that benchmark's summary. The
