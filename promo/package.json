@@ -1,0 +1,12 @@
+{
+  "name": "vegam-promo",
+  "private": true,
+  "type": "module",
+  "description": "Renders the vegam promo video from the demo pages. See README.md.",
+  "dependencies": {
+    "puppeteer": "26.3.0",
+    "three": "0.187.0",
+    "uplot": "1.6.32",
+    "@dimforge/rapier3d-compat": "0.21.0"
+  }
+}
