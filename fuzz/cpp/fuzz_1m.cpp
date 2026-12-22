@@ -18,6 +18,10 @@
 
 #include "families.hpp"
 
+#if !defined(_WIN32)
+#include <sys/utsname.h>
+#endif
+
 #ifndef VEGAM_VERSION
 #define VEGAM_VERSION "0.0.4"
 #endif
@@ -26,6 +30,39 @@ namespace fs = std::filesystem;
 using namespace vegam_fuzz;
 
 namespace {
+
+std::string detectPlatform() {
+#if defined(_WIN32)
+#if defined(_M_ARM64) || defined(__aarch64__)
+  return "Windows arm64";
+#elif defined(_M_X64) || defined(__x86_64__)
+  return "Windows x86_64";
+#else
+  return "Windows";
+#endif
+#else
+  struct utsname u {};
+  if (uname(&u) == 0) {
+    std::string sys = u.sysname;
+    if (sys == "Darwin") sys = "macOS";
+    return sys + " " + u.machine;
+  }
+#if defined(__APPLE__)
+  std::string sys = "macOS";
+#elif defined(__linux__)
+  std::string sys = "Linux";
+#else
+  std::string sys = "POSIX";
+#endif
+#if defined(__aarch64__) || defined(__arm64__)
+  return sys + " arm64";
+#elif defined(__x86_64__)
+  return sys + " x86_64";
+#else
+  return sys;
+#endif
+#endif
+}
 
 std::string jsonEscape(const std::string& s) {
   std::string out;
@@ -226,7 +263,10 @@ struct ScatterPt {
 struct FamilyStats {
   uint64_t cases = 0;
   uint64_t passed = 0, expected_reject = 0, solver_fail = 0, oracle_fail = 0, exception = 0;
+  uint64_t slow_count = 0;
   double worst_v = 0, worst_a = 0, worst_j = 0, worst_aux = 0, max_ms = 0;
+  double worst_time_scaling = 0;
+  uint64_t worst_slow_seed = 0;
   LogHistogram ms_hist{1e-3, 1e5, 256};
   std::unordered_map<std::string, uint64_t> failure_reasons;
 
@@ -242,6 +282,13 @@ struct FamilyStats {
     if (std::isfinite(r.a_ratio) && r.a_ratio > worst_a) worst_a = r.a_ratio;
     if (std::isfinite(r.j_ratio) && r.j_ratio > worst_j) worst_j = r.j_ratio;
     if (std::isfinite(r.aux_ratio) && r.aux_ratio > worst_aux) worst_aux = r.aux_ratio;
+    if (r.slow_trajectory) {
+      ++slow_count;
+      if (std::isfinite(r.time_scaling) && r.time_scaling > worst_time_scaling) {
+        worst_time_scaling = r.time_scaling;
+        worst_slow_seed = r.seed;
+      }
+    }
     if (std::isfinite(r.solve_ms)) {
       if (r.solve_ms > max_ms) max_ms = r.solve_ms;
       if (r.solve_ms > 0.0) ms_hist.add(r.solve_ms);
@@ -267,10 +314,15 @@ struct FamilyStats {
     solver_fail += o.solver_fail;
     oracle_fail += o.oracle_fail;
     exception += o.exception;
+    slow_count += o.slow_count;
     worst_v = std::max(worst_v, o.worst_v);
     worst_a = std::max(worst_a, o.worst_a);
     worst_j = std::max(worst_j, o.worst_j);
     worst_aux = std::max(worst_aux, o.worst_aux);
+    if (o.worst_time_scaling > worst_time_scaling) {
+      worst_time_scaling = o.worst_time_scaling;
+      worst_slow_seed = o.worst_slow_seed;
+    }
     max_ms = std::max(max_ms, o.max_ms);
     ms_hist.merge(o.ms_hist);
     for (const auto& kv : o.failure_reasons) failure_reasons[kv.first] += kv.second;
@@ -463,7 +515,10 @@ int main(int argc, char** argv) {
   // Interleave tasks deterministically across families so progress ETAs are rock-steady
   {
     std::mt19937_64 shuf_rng(base_seed + 42ULL);
-    std::shuffle(tasks.begin(), tasks.end(), shuf_rng);
+    for (std::size_t i = tasks.size(); i > 1; --i) {
+      const std::size_t j = static_cast<std::size_t>(randint(shuf_rng, 0, static_cast<int>(i)));
+      std::swap(tasks[i - 1], tasks[j]);
+    }
   }
 
   fs::create_directories(out_dir);
@@ -693,16 +748,24 @@ int main(int argc, char** argv) {
   }
 
   // Global totals
-  uint64_t g_pass = 0, g_rej = 0, g_sf = 0, g_of = 0, g_ex = 0;
+  uint64_t g_pass = 0, g_rej = 0, g_sf = 0, g_of = 0, g_ex = 0, g_slow = 0;
+  double g_worst_ts = 0.0;
+  uint64_t g_worst_slow_seed = 0;
   for (const auto& fs_ : total.fams) {
     g_pass += fs_.passed;
     g_rej += fs_.expected_reject;
     g_sf += fs_.solver_fail;
     g_of += fs_.oracle_fail;
     g_ex += fs_.exception;
+    g_slow += fs_.slow_count;
+    if (fs_.worst_time_scaling > g_worst_ts) {
+      g_worst_ts = fs_.worst_time_scaling;
+      g_worst_slow_seed = fs_.worst_slow_seed;
+    }
   }
   const double pass_rate = 100.0 * static_cast<double>(g_pass + g_rej) / std::max<uint64_t>(1, tasks.size());
   const std::string ts_utc = utcNow();
+  const std::string platform_str = detectPlatform();
 
   // Write raw_summary.json
   {
@@ -711,7 +774,7 @@ int main(int argc, char** argv) {
         << "\"vegam_version\":\"" VEGAM_VERSION "\""
         << ",\"engine\":\"C++17 native\""
         << ",\"timestamp_utc\":\"" << ts_utc << "\""
-        << ",\"platform\":\"macOS arm64\""
+        << ",\"platform\":\"" << jsonEscape(platform_str) << "\""
         << ",\"python_version\":\"C++17\""
         << ",\"workers\":" << num_threads
         << ",\"base_seed\":" << base_seed
@@ -734,6 +797,9 @@ int main(int argc, char** argv) {
     out << ",\"worst_a_ratio\":"; writeNum(out, total.worst_a, 6);
     out << ",\"worst_j_ratio\":"; writeNum(out, total.worst_j, 6);
     out << ",\"worst_fd_a_ratio\":"; writeNum(out, total.worst_fda, 6);
+    out << ",\"slow_count\":" << g_slow;
+    out << ",\"worst_time_scaling\":"; writeNum(out, g_slow > 0 ? g_worst_ts : std::numeric_limits<double>::quiet_NaN(), 6);
+    out << ",\"worst_slow_seed\":" << g_worst_slow_seed;
     out << "},\n\"status_counts\":{";
     std::vector<std::pair<std::string, uint64_t>> sc_vec(total.status_counts.begin(), total.status_counts.end());
     std::sort(sc_vec.begin(), sc_vec.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
@@ -768,6 +834,9 @@ int main(int argc, char** argv) {
       out << ",\"worst_a_ratio\":"; writeNum(out, st.worst_a > 0 ? st.worst_a : std::numeric_limits<double>::quiet_NaN(), 6);
       out << ",\"worst_j_ratio\":"; writeNum(out, st.worst_j > 0 ? st.worst_j : std::numeric_limits<double>::quiet_NaN(), 6);
       out << ",\"worst_aux_ratio\":"; writeNum(out, st.worst_aux > 0 ? st.worst_aux : std::numeric_limits<double>::quiet_NaN(), 6);
+      out << ",\"slow_count\":" << st.slow_count;
+      out << ",\"worst_time_scaling\":"; writeNum(out, st.slow_count > 0 ? st.worst_time_scaling : std::numeric_limits<double>::quiet_NaN(), 6);
+      out << ",\"worst_slow_seed\":" << st.worst_slow_seed;
       out << ",\"top_failure_reasons\":[";
       for (std::size_t k = 0; k < reasons.size(); ++k) {
         if (k) out << ',';
@@ -815,13 +884,14 @@ int main(int argc, char** argv) {
   }
 
   // Print clean summary table
-  std::cout << "\n=================================================================================================================\n"
+  std::cout << "\n===============================================================================================================================\n"
             << std::left << std::setw(32) << "Family" << std::right
             << std::setw(8) << "N" << std::setw(8) << "Pass%"
             << std::setw(6) << "SF" << std::setw(6) << "OF" << std::setw(5) << "EX"
             << std::setw(8) << "p50ms" << std::setw(8) << "p95ms"
-            << std::setw(8) << "maxV" << std::setw(8) << "maxA" << std::setw(8) << "maxJ" << "\n"
-            << "-----------------------------------------------------------------------------------------------------------------\n";
+            << std::setw(8) << "maxV" << std::setw(8) << "maxA" << std::setw(8) << "maxJ"
+            << std::setw(6) << "Slow" << std::setw(8) << "maxTS" << "\n"
+            << "-------------------------------------------------------------------------------------------------------------------------------\n";
   for (std::size_t fi = 0; fi < selected.size(); ++fi) {
     const auto& fam = *selected[fi];
     const auto& st = total.fams[fi];
@@ -840,9 +910,11 @@ int main(int argc, char** argv) {
               << std::setw(8) << fmt(st.ms_hist.percentile(95.0), 2)
               << std::setw(8) << fmt(st.worst_v, 3)
               << std::setw(8) << fmt(st.worst_a, 3)
-              << std::setw(8) << fmt(st.worst_j, 3) << '\n';
+              << std::setw(8) << fmt(st.worst_j, 3)
+              << std::setw(6) << st.slow_count
+              << std::setw(8) << fmt(st.slow_count > 0 ? st.worst_time_scaling : 0.0, 3) << '\n';
   }
-  std::cout << "-----------------------------------------------------------------------------------------------------------------\n"
+  std::cout << "-------------------------------------------------------------------------------------------------------------------------------\n"
             << std::left << std::setw(32) << "TOTAL" << std::right
             << std::setw(8) << tasks.size()
             << std::setw(7) << std::fixed << std::setprecision(2) << pass_rate << '%'
@@ -851,8 +923,23 @@ int main(int argc, char** argv) {
             << std::setw(8) << std::fixed << std::setprecision(2) << total.ms_all.percentile(95.0)
             << std::setw(8) << std::fixed << std::setprecision(3) << total.worst_v
             << std::setw(8) << std::fixed << std::setprecision(3) << total.worst_a
-            << std::setw(8) << std::fixed << std::setprecision(3) << total.worst_j << '\n'
-            << "Elapsed: " << std::fixed << std::setprecision(2) << elapsed << "s ("
+            << std::setw(8) << std::fixed << std::setprecision(3) << total.worst_j
+            << std::setw(6) << g_slow
+            << std::setw(8) << std::fixed << std::setprecision(3) << (g_slow > 0 ? g_worst_ts : 0.0) << '\n';
+  if (g_slow > 0) {
+    std::cout << "Slow (time_scaling > 1.05): " << g_slow << " · worst:";
+    bool first = true;
+    for (std::size_t fi = 0; fi < selected.size(); ++fi) {
+      const auto& st = total.fams[fi];
+      if (st.slow_count > 0) {
+        std::cout << (first ? " " : ", ") << selected[fi]->id << ':' << st.worst_slow_seed
+                  << " (" << std::fixed << std::setprecision(3) << st.worst_time_scaling << "x)";
+        first = false;
+      }
+    }
+    std::cout << '\n';
+  }
+  std::cout << "Elapsed: " << std::fixed << std::setprecision(2) << elapsed << "s ("
             << std::setprecision(0) << (tasks.size() / std::max(elapsed, 1e-6)) << " cases/s) · Specimens: "
             << specimens.size() << " · Failures logged: " << total.all_failures.size() << "\n"
             << "Output: " << out_dir << "\n";

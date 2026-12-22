@@ -45,17 +45,30 @@ inline const PlanarArmDynamics& dyn3Dof() {
   return d;
 }
 
+inline double uni01(std::mt19937_64& rng) {
+  return static_cast<double>(rng() >> 11) * 0x1.0p-53;
+}
 inline double uni(std::mt19937_64& rng, double a, double b) {
-  return std::uniform_real_distribution<double>(a, b)(rng);
+  return a + (b - a) * uni01(rng);
 }
 inline int randint(std::mt19937_64& rng, int a, int b_excl) {
-  return std::uniform_int_distribution<int>(a, b_excl - 1)(rng);
+  const uint64_t span = static_cast<uint64_t>(b_excl - a);
+  const uint64_t threshold = (uint64_t{0} - span) % span;
+  uint64_t r = 0;
+  do {
+    r = rng();
+  } while (r < threshold);
+  return a + static_cast<int>(r % span);
 }
 inline double gauss(std::mt19937_64& rng, double mu, double sd) {
-  return std::normal_distribution<double>(mu, sd)(rng);
+  double u1 = uni01(rng);
+  while (u1 <= 0.0) u1 = uni01(rng);
+  const double u2 = uni01(rng);
+  constexpr double kTwoPi = 6.283185307179586476925286766559;
+  return mu + sd * std::sqrt(-2.0 * std::log(u1)) * std::cos(kTwoPi * u2);
 }
 inline bool bern(std::mt19937_64& rng, double p) {
-  return std::uniform_real_distribution<double>(0.0, 1.0)(rng) < p;
+  return uni01(rng) < p;
 }
 
 inline vegam::Vector randVec(std::mt19937_64& rng, int n, double a, double b) {
@@ -1424,9 +1437,29 @@ inline CaseReport genAdversarialInvalid(uint64_t seed, bool force, SpecimenData*
       "discontinuous C0 piecewise-linear path", "non-monotonic gridpoints",
       "negative target duration", "negative cycle_time",
   };
+  struct ExpectReject {
+    const char* status;
+    const char* exc_type;
+    const char* msg_substr;
+  };
+  static const ExpectReject kExpect[10] = {
+      {"", "std::invalid_argument", "non-negative"},
+      {"", "std::invalid_argument", "lower"},
+      {"", "std::invalid_argument", "non-negative"},
+      {"", "std::invalid_argument", "finite"},
+      {"ERR_FAIL_CONTROLLABLE", "", "zero limit"},
+      {"ERR_INVALID_INPUT", "", "dof mismatch"},
+      {"ERR_INVALID_INPUT", "", "discontinuous"},
+      {"ERR_INVALID_INPUT", "", "strictly increasing"},
+      {"ERR_INVALID_INPUT", "", "target duration"},
+      {"ERR_INVALID_INPUT", "", "cycle time"},
+  };
   CaseSpec spec;
   spec.family = "adversarial_invalid_inputs"; spec.seed = seed; spec.algorithm = "auto";
   spec.dof = dof; spec.n_waypoints = 4; spec.expect_reject = true;
+  spec.expect_status = kExpect[mode].status;
+  spec.expect_exc_type = kExpect[mode].exc_type;
+  spec.expect_msg_substr = kExpect[mode].msg_substr;
 
   const auto t0 = std::chrono::steady_clock::now();
   CaseReport r;
@@ -1497,6 +1530,21 @@ inline CaseReport genAdversarialInvalid(uint64_t seed, bool force, SpecimenData*
     }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     r = verifyRejection(spec, nullptr, nullptr, &res, ms);
+  } catch (const std::invalid_argument& exc) {
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    const std::string et = "std::invalid_argument";
+    const std::string em = exc.what();
+    r = verifyRejection(spec, &et, &em, nullptr, ms);
+  } catch (const std::domain_error& exc) {
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    const std::string et = "std::domain_error";
+    const std::string em = exc.what();
+    r = verifyRejection(spec, &et, &em, nullptr, ms);
+  } catch (const std::runtime_error& exc) {
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    const std::string et = "std::runtime_error";
+    const std::string em = exc.what();
+    r = verifyRejection(spec, &et, &em, nullptr, ms);
   } catch (const std::exception& exc) {
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     const std::string et = "std::exception";

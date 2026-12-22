@@ -86,7 +86,8 @@ def finalize(target_dir: Path, *, plot: bool = True) -> None:
         "id", "name", "cases", "passed", "expected_reject",
         "solver_fail", "oracle_fail", "exception", "pass_rate_pct",
         "p50_ms", "p95_ms", "max_ms", "worst_v_ratio", "worst_a_ratio",
-        "worst_j_ratio", "worst_aux_ratio", "wasm_replayable",
+        "worst_j_ratio", "worst_aux_ratio", "slow_count", "worst_time_scaling",
+        "wasm_replayable",
     ]
     with (target_dir / "summary.csv").open("w", newline="", encoding="utf-8") as cf:
         w = csv.DictWriter(cf, fieldnames=csv_fields)
