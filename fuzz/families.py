@@ -74,17 +74,23 @@ def _base_specimen(
     waypoints: np.ndarray | list[Any],
     full_precision: bool = False,
     bc_type: str | None = None,
+    bc_order: int | None = None,
+    bc_start: np.ndarray | None = None,
+    bc_end: np.ndarray | None = None,
     blend_tolerance: float | list[float] | None = None,
     path_positions: np.ndarray | None = None,
     hermite_derivatives: np.ndarray | None = None,
     smooth_tolerance: float | None = None,
     scale_spec: dict[str, list[float]] | None = None,
+    tool_scale_spec: dict[str, list[float]] | None = None,
+    tool_mode: str | None = None,
+    gridpoints: np.ndarray | None = None,
     intervals: int = 0,
     output_type: str | None = None,
     note: str | None = None,
     native_trace: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    sig = 15 if full_precision else 7
+    sig = 17 if full_precision else 12
     payload: dict[str, Any] = {
         "family": spec.family,
         "seed": spec.seed,
@@ -119,8 +125,14 @@ def _base_specimen(
             "enforcement": True,
         },
     }
+    if report.get("subkind"):
+        payload["subkind"] = report["subkind"]
     if bc_type is not None:
         payload["bc_type"] = bc_type
+    if bc_order is not None and bc_start is not None and bc_end is not None:
+        payload["bc_order"] = int(bc_order)
+        payload["bc_start"] = _round_nested(bc_start, sig)
+        payload["bc_end"] = _round_nested(bc_end, sig)
     if blend_tolerance is not None:
         payload["blend_tolerance"] = _round_nested(blend_tolerance, sig)
     if path_positions is not None:
@@ -129,22 +141,50 @@ def _base_specimen(
         payload["hermite_derivatives"] = _round_nested(hermite_derivatives, sig)
     if smooth_tolerance is not None:
         payload["smooth_tolerance"] = float(smooth_tolerance)
+    if spec.lower_bound is not None and spec.upper_bound is not None:
+        payload["lower_bound"] = _round_nested(spec.lower_bound, 12)
+        payload["upper_bound"] = _round_nested(spec.upper_bound, 12)
     if scale_spec is not None:
-        payload["scale"] = _round_nested(scale_spec, 6)
+        payload["scale"] = _round_nested(scale_spec, 12)
+    if spec.tool_chain is not None:
+        payload["tool_chain"] = spec.tool_chain.name
+        is_axis = tool_mode == "axis" or (
+            isinstance(spec.tool_v_lim, np.ndarray) and spec.tool_v_lim.ndim >= 1
+        )
+        payload["tool_mode"] = "axis" if is_axis else "norm"
+        if spec.tool_v_lim is not None:
+            v_arr = np.atleast_1d(np.asarray(spec.tool_v_lim, dtype=float))
+            payload["tool_v_lim"] = _round_nested(v_arr, 12)
+        if spec.tool_a_lim is not None:
+            a_arr = np.atleast_1d(np.asarray(spec.tool_a_lim, dtype=float))
+            payload["tool_a_lim"] = _round_nested(a_arr, 12)
+        if spec.tool_j_lim is not None:
+            j_arr = np.atleast_1d(np.asarray(spec.tool_j_lim, dtype=float))
+            payload["tool_j_lim"] = _round_nested(j_arr, 12)
+        if tool_scale_spec is not None:
+            payload["tool_scale"] = _round_nested(tool_scale_spec, 12)
+    if spec.dynamics is not None:
+        payload["dynamics_dof"] = int(spec.dynamics.dof)
+        if spec.tau_lim is not None:
+            payload["tau_lim"] = _round_nested(spec.tau_lim, 12)
+        if spec.tau_dot_lim is not None:
+            payload["tau_dot_lim"] = _round_nested(spec.tau_dot_lim, 12)
+    if gridpoints is not None:
+        payload["gridpoints"] = _round_nested(gridpoints, 15)
     if output_type is not None:
         payload["options"]["output"] = output_type
     if spec.vmax is not None and np.asarray(spec.vmax).ndim == 1:
-        payload["vmax"] = _round_nested(spec.vmax, 7)
+        payload["vmax"] = _round_nested(spec.vmax, 12)
     elif spec.vmax is not None:
-        payload["vmax_asym"] = _round_nested(spec.vmax, 7)
+        payload["vmax_asym"] = _round_nested(spec.vmax, 12)
     if spec.amax is not None and np.asarray(spec.amax).ndim == 1:
-        payload["amax"] = _round_nested(spec.amax, 7)
+        payload["amax"] = _round_nested(spec.amax, 12)
     elif spec.amax is not None:
-        payload["amax_asym"] = _round_nested(spec.amax, 7)
+        payload["amax_asym"] = _round_nested(spec.amax, 12)
     if spec.jmax is not None and np.asarray(spec.jmax).ndim == 1:
-        payload["jmax"] = _round_nested(spec.jmax, 7)
+        payload["jmax"] = _round_nested(spec.jmax, 12)
     elif spec.jmax is not None:
-        payload["jmax_asym"] = _round_nested(spec.jmax, 7)
+        payload["jmax_asym"] = _round_nested(spec.jmax, 12)
     if note:
         payload["note"] = note
     if native_trace is not None:
@@ -412,8 +452,9 @@ def _gen_singularity_jumps(seed: int) -> tuple[dict[str, Any], dict[str, Any]]:
 # ---------------------------------------------------------------------------
 def _gen_dense_smooth_knots(seed: int) -> tuple[dict[str, Any], dict[str, Any]]:
     rng = np.random.default_rng(seed)
-    mode = seed % 3
+    mode = seed % 6
     intervals = 0
+    subkind = ""
     if mode == 0:
         # 1-DOF sweep -2pi to +2pi with ~150-350 knots (moveit1#2183, toppra#244)
         dof = 1
@@ -433,7 +474,7 @@ def _gen_dense_smooth_knots(seed: int) -> tuple[dict[str, Any], dict[str, Any]]:
             f2 = rng.uniform(1.0, 4.0)
             wps[:, j] = rng.uniform(0.3, 1.2) * np.sin(2 * np.pi * f1 * t + rng.uniform(0, 6.28)) + \
                         rng.uniform(0.05, 0.3) * np.cos(2 * np.pi * f2 * t + rng.uniform(0, 6.28))
-    else:
+    elif mode == 2:
         dof = int(rng.integers(2, 7))
         n_wp = int(rng.integers(60, 160))
         t = np.linspace(0.0, 1.0, n_wp)
@@ -442,32 +483,90 @@ def _gen_dense_smooth_knots(seed: int) -> tuple[dict[str, Any], dict[str, Any]]:
             rng.uniform(-1.5, 1.5) * np.sin(np.pi * t * rng.uniform(0.8, 2.2) + rng.uniform(0, 3.14))
             for _ in range(dof)
         ])
+    else:
+        dof = int(rng.integers(3, 7))
+        n_wp = int(rng.integers(6, 14))
+        wps = rng.uniform(-1.5, 1.5, (n_wp, dof))
 
-    algo = "toppra3" if (mode != 0 and rng.random() < 0.4) or (mode == 0 and intervals <= 400 and rng.random() < 0.4) else "toppra"
+    explicit_grid = mode >= 3
+    if explicit_grid:
+        algo = "toppra3" if rng.random() < 0.5 else "toppra"
+    else:
+        algo = "toppra3" if (mode != 0 and rng.random() < 0.4) or (mode == 0 and intervals <= 400 and rng.random() < 0.4) else "toppra"
     path = vegam.SplineInterpolator(wps, bc_type="clamped")
+    s0, s1 = (float(x) for x in path.path_interval)
+    L = s1 - s0
+    gridpoints: np.ndarray | None = None
+    scale_spec: dict[str, list[float]] | None = None
+    scale_fn: Callable[[float], float] | None = None
+    if mode == 3:
+        subkind = "gridpoints_uniform"
+        ng = int(rng.integers(40, 120))
+        gridpoints = np.linspace(s0, s1, ng + 1)
+    elif mode == 4:
+        subkind = "gridpoints_uneven"
+        ng = int(rng.integers(40, 120))
+        gs = [s0]
+        for i in range(1, ng):
+            u = i / ng
+            warped = 0.5 - 0.5 * np.cos(np.pi * u)
+            jitter = float(rng.uniform(-0.15, 0.15)) / ng
+            gs.append(max(gs[-1] + 1e-6 * L, min(s1 - 1e-6 * L * (ng - i), s0 + (warped + jitter) * L)))
+        gs.append(s1)
+        gridpoints = np.array(sorted(gs), dtype=float)
+    elif mode == 5:
+        subkind = "gridpoints_kink_aligned"
+        low = float(rng.uniform(0.2, 0.5))
+        ks = [s0, s0 + 0.25 * L, s0 + 0.35 * L, s0 + 0.65 * L, s0 + 0.75 * L, s1]
+        kv = [1.0, 1.0, low, low, 1.0, 1.0]
+        scale_spec = {"s": ks, "v": kv}
+        scale_fn = _make_piecewise_scale(ks, kv)
+        ng = int(rng.integers(40, 100))
+        raw_gs = sorted(list(np.linspace(s0, s1, ng + 1)) + ks[1:-1])
+        dedup: list[float] = [raw_gs[0]]
+        for g in raw_gs[1:]:
+            if g - dedup[-1] >= 1e-9 * L:
+                dedup.append(float(g))
+        dedup[0] = s0
+        dedup[-1] = s1
+        gridpoints = np.array(dedup, dtype=float)
+
     vmax = rng.uniform(1.5, 3.5, dof)
     amax = rng.uniform(4.0, 14.0, dof)
     jmax = rng.uniform(30.0, 180.0, dof) if algo == "toppra3" else None
-    lims = [constraint.JointVelocity(vmax), constraint.JointAcceleration(amax)]
-    if jmax is not None:
-        lims.append(constraint.JointJerk(jmax))
+    if scale_fn is not None:
+        lims = [constraint.JointVelocity(vmax, scale=scale_fn), constraint.JointAcceleration(amax, scale=scale_fn)]
+        if jmax is not None:
+            lims.append(constraint.JointJerk(jmax, scale=scale_fn))
+    else:
+        lims = [constraint.JointVelocity(vmax), constraint.JointAcceleration(amax)]
+        if jmax is not None:
+            lims.append(constraint.JointJerk(jmax))
 
     kwargs: dict[str, Any] = {"algorithm": algo}
-    if intervals > 0:
+    if gridpoints is not None:
+        kwargs["gridpoints"] = gridpoints
+    elif intervals > 0:
         kwargs["intervals"] = intervals
     res, ms = _plan_timed(path, lims, **kwargs)
     spec = CaseSpec(
         family="dense_smooth_knots", seed=seed, algorithm=algo, dof=dof, n_waypoints=len(wps),
-        vmax=vmax, amax=amax, jmax=jmax, check_jerk=(algo == "toppra3"),
+        vmax=vmax, amax=amax, jmax=jmax,
+        v_scale=scale_fn, a_scale=scale_fn, j_scale=scale_fn,
+        scale_s=scale_spec["s"] if scale_spec is not None else None,
+        check_jerk=(algo == "toppra3"),
         expected_zero_end_accel=(algo == "toppra3"),
     )
     report, trace = verify_plan_result(path, res, spec, ms, capture_trace=True)
-    # Keep specimen waypoints capped for payload size if huge
+    report["subkind"] = subkind
+    note_suffix = subkind if subkind else f"intervals={intervals or 'auto'}"
     specimen = _base_specimen(
-        spec, report, wasm_replayable=(len(wps) <= 200),
-        path_type="spline", waypoints=wps if len(wps) <= 200 else wps[::2],
+        spec, report, wasm_replayable=(not explicit_grid and len(wps) <= 200),
+        full_precision=True,
+        path_type="spline", waypoints=wps,
         bc_type="clamped", intervals=intervals,
-        note=f"{len(wps)} knots, intervals={intervals or 'auto'}",
+        scale_spec=scale_spec, gridpoints=gridpoints,
+        note=f"{len(wps)} knots, {note_suffix}",
         native_trace=trace,
     )
     return report, specimen
@@ -583,7 +682,8 @@ def _gen_scaling_and_stiff_ratios(seed: int) -> tuple[dict[str, Any], dict[str, 
         vmax = rng.uniform(1.0, 3.0, dof)
         amax = rng.uniform(3.0, 10.0, dof)
         jmax = rng.uniform(20.0, 100.0, dof)
-        path = vegam.SplineInterpolator(wps, np.linspace(0.0, L, n_wp), bc_type="clamped")
+        path_pos = np.linspace(0.0, L, n_wp)
+        path = vegam.SplineInterpolator(wps, path_pos, bc_type="clamped")
         note = f"path length L={L:.3g}"
         k_check = None
 
@@ -614,6 +714,7 @@ def _gen_scaling_and_stiff_ratios(seed: int) -> tuple[dict[str, Any], dict[str, 
     specimen = _base_specimen(
         spec, report, wasm_replayable=(mode != 3),
         path_type="spline", waypoints=wps, bc_type="clamped",
+        path_positions=path_pos if mode == 3 else None,
         note=note, native_trace=trace,
     )
     return report, specimen
@@ -643,8 +744,11 @@ def _gen_boundary_acceleration_vibration(seed: int) -> tuple[dict[str, Any], dic
     else:
         # Manual 1st or 2nd derivative BCs (pyroboplan#105)
         order = int(rng.choice([1, 2]))
-        bc_l = (order, rng.uniform(-1.0, 1.0, dof))
-        bc_r = (order, rng.uniform(-1.0, 1.0, dof))
+        bc_order = order
+        bc_start = rng.uniform(-1.0, 1.0, dof)
+        bc_end = rng.uniform(-1.0, 1.0, dof)
+        bc_l = (order, bc_start)
+        bc_r = (order, bc_end)
         bc_spec = (bc_l, bc_r)
         bc_label = f"manual_order_{order}"
 
@@ -666,6 +770,9 @@ def _gen_boundary_acceleration_vibration(seed: int) -> tuple[dict[str, Any], dic
     specimen = _base_specimen(
         spec, report, wasm_replayable=(mode in (0, 1, 2)),
         path_type="spline", waypoints=wps, bc_type=bc_label if mode in (0, 1, 2) else None,
+        bc_order=bc_order if mode == 3 else None,
+        bc_start=bc_start if mode == 3 else None,
+        bc_end=bc_end if mode == 3 else None,
         note=f"bc={bc_label}", native_trace=trace,
     )
     return report, specimen
@@ -729,13 +836,23 @@ def _gen_path_varying_limits(seed: int) -> tuple[dict[str, Any], dict[str, Any]]
 
     # Piecewise-linear profile with slow start/end or mid-path slowdown zone (drake#17131, tesseract#164)
     low = float(rng.uniform(0.12, 0.45))
-    mode = seed % 2
+    mode = seed % 3
+    subkind = ""
     if mode == 0:
         ks = [s0, s0 + 0.25 * L, s0 + 0.30 * L, s0 + 0.70 * L, s0 + 0.75 * L, s1]
         kv = [1.0, 1.0, low, low, 1.0, 1.0]
-    else:
+    elif mode == 1:
         ks = [s0, s0 + 0.15 * L, s0 + 0.50 * L, s0 + 0.85 * L, s1]
         kv = [low, 1.0, 1.0, low, low]
+    else:
+        subkind = "narrow_limit_drop"
+        drop_frac = float(10.0 ** rng.uniform(-3.0, np.log10(0.05)))
+        center = float(rng.uniform(0.15, 0.85))
+        a = max(0.01, center - 0.5 * drop_frac)
+        b = min(0.99, a + drop_frac)
+        ramp = max(1e-5, 0.15 * (b - a))
+        ks = [s0, s0 + max(1e-6, a - ramp) * L, s0 + a * L, s0 + b * L, s0 + min(1.0 - 1e-6, b + ramp) * L, s1]
+        kv = [1.0, 1.0, low, low, 1.0, 1.0]
     scale_fn = _make_piecewise_scale(ks, kv)
     algo = "toppra3" if rng.random() < 0.6 else "toppra"
 
@@ -750,15 +867,17 @@ def _gen_path_varying_limits(seed: int) -> tuple[dict[str, Any], dict[str, Any]]
     spec = CaseSpec(
         family="path_varying_limits", seed=seed, algorithm=algo, dof=dof, n_waypoints=n_wp,
         vmax=vmax, amax=amax, jmax=jmax, v_scale=scale_fn, a_scale=scale_fn, j_scale=scale_fn,
+        scale_s=ks,
         check_jerk=(algo == "toppra3"), expected_zero_end_accel=(algo == "toppra3"),
     )
     report, trace = verify_plan_result(path, res, spec, ms, capture_trace=True)
+    report["subkind"] = subkind
     specimen = _base_specimen(
-        spec, report, wasm_replayable=True,
+        spec, report, wasm_replayable=True, full_precision=True,
         path_type="blended" if use_blend else "spline",
         waypoints=wps, bc_type=None if use_blend else "clamped",
         blend_tolerance=blend_tol, scale_spec={"s": ks, "v": kv},
-        note=f"slowdown factor={low:.2f}", native_trace=trace,
+        note=f"slowdown factor={low:.2f}" + (f" ({subkind})" if subkind else ""), native_trace=trace,
     )
     return report, specimen
 
@@ -769,6 +888,7 @@ def _gen_path_varying_limits(seed: int) -> tuple[dict[str, Any], dict[str, Any]]
 def _gen_cartesian_tool_and_redundant(seed: int) -> tuple[dict[str, Any], dict[str, Any]]:
     rng = np.random.default_rng(seed)
     use_fr3 = bool(seed % 2 == 1)
+    use_axis = bool((seed // 2) % 2 == 1)
     chain = _FR3_CHAIN if use_fr3 else _UR5_CHAIN
     dof = chain.dof
     n_wp = int(rng.integers(3, 7))
@@ -782,21 +902,41 @@ def _gen_cartesian_tool_and_redundant(seed: int) -> tuple[dict[str, Any], dict[s
     amax = np.full(dof, 8.0, dtype=float)
     jmax = np.full(dof, 80.0, dtype=float) if algo == "toppra3" else None
 
-    tv_lim = float(rng.uniform(0.25, 1.2))
-    ta_lim = float(rng.uniform(1.5, 6.0))
-    tj_lim = float(rng.uniform(20.0, 100.0)) if algo == "toppra3" else None
+    tv_lim: float | np.ndarray
+    ta_lim: float | np.ndarray
+    tj_lim: float | np.ndarray | None
+    if use_axis:
+        tv_lim = rng.uniform(0.25, 1.2, 3)
+        ta_lim = rng.uniform(1.5, 6.0, 3)
+        tj_lim = rng.uniform(20.0, 100.0, 3) if algo == "toppra3" else None
+    else:
+        tv_lim = float(rng.uniform(0.25, 1.2))
+        ta_lim = float(rng.uniform(1.5, 6.0))
+        tj_lim = float(rng.uniform(20.0, 100.0)) if algo == "toppra3" else None
     use_scale = bool(rng.random() < 0.4)
-    tool_scale = _make_piecewise_scale([s0, s0 + 0.35 * L, s0 + 0.65 * L, s1], [1.0, 0.5, 0.5, 1.0]) if use_scale else None
+    tool_scale_spec = (
+        {"s": [s0, s0 + 0.35 * L, s0 + 0.65 * L, s1], "v": [1.0, 0.5, 0.5, 1.0]}
+        if use_scale
+        else None
+    )
+    tool_scale = _make_piecewise_scale(tool_scale_spec["s"], tool_scale_spec["v"]) if tool_scale_spec else None
 
     lims: list[Any] = [
         constraint.JointVelocity(vmax),
         constraint.JointAcceleration(amax),
-        constraint.ToolVelocityNorm(chain.tool_vel, tv_lim, scale=tool_scale),
-        constraint.ToolAccelerationNorm(chain.tool_acc, ta_lim, scale=tool_scale),
     ]
-    if jmax is not None and tj_lim is not None:
-        lims.append(constraint.JointJerk(jmax))
-        lims.append(constraint.ToolJerkNorm(chain.tool_jerk, tj_lim, scale=tool_scale))
+    if use_axis:
+        lims.append(constraint.ToolVelocity(chain.tool_vel, tv_lim, scale=tool_scale))
+        lims.append(constraint.ToolAcceleration(chain.tool_acc, ta_lim, scale=tool_scale))
+        if jmax is not None and tj_lim is not None:
+            lims.append(constraint.JointJerk(jmax))
+            lims.append(constraint.ToolJerk(chain.tool_jerk, tj_lim, scale=tool_scale))
+    else:
+        lims.append(constraint.ToolVelocityNorm(chain.tool_vel, tv_lim, scale=tool_scale))
+        lims.append(constraint.ToolAccelerationNorm(chain.tool_acc, ta_lim, scale=tool_scale))
+        if jmax is not None and tj_lim is not None:
+            lims.append(constraint.JointJerk(jmax))
+            lims.append(constraint.ToolJerkNorm(chain.tool_jerk, tj_lim, scale=tool_scale))
 
     res, ms = _plan_timed(path, lims, algorithm=algo)
     spec = CaseSpec(
@@ -804,14 +944,18 @@ def _gen_cartesian_tool_and_redundant(seed: int) -> tuple[dict[str, Any], dict[s
         vmax=vmax, amax=amax, jmax=jmax,
         tool_chain=chain, tool_v_lim=tv_lim, tool_a_lim=ta_lim, tool_j_lim=tj_lim,
         tool_scale=tool_scale,
+        tool_scale_s=tool_scale_spec["s"] if tool_scale_spec is not None else None,
         check_jerk=(algo == "toppra3"), expected_zero_end_accel=(algo == "toppra3"),
         check_path_adherence=use_fr3, aux_tol=2e-2,
     )
     report, trace = verify_plan_result(path, res, spec, ms, capture_trace=True)
+    report["subkind"] = "tool_per_axis" if use_axis else "tool_norm"
     specimen = _base_specimen(
-        spec, report, wasm_replayable=False, path_type="spline",
+        spec, report, wasm_replayable=False, full_precision=True, path_type="spline",
         waypoints=wps, bc_type="clamped",
-        note=f"{chain.name} v_tool={tv_lim:.2f} a_tool={ta_lim:.1f}" + (" (scaled)" if use_scale else ""),
+        tool_scale_spec=tool_scale_spec,
+        tool_mode="axis" if use_axis else "norm",
+        note=f"{chain.name} {'per-axis' if use_axis else 'norm'}" + (" (scaled)" if use_scale else ""),
         native_trace=trace,
     )
     return report, specimen
@@ -962,7 +1106,7 @@ def _gen_bimanual_and_action_chunks(seed: int) -> tuple[dict[str, Any], dict[str
     )
     report, trace = verify_plan_result(path, res, spec, ms, capture_trace=True)
     specimen = _base_specimen(
-        spec, report, wasm_replayable=True, path_type=path_type,
+        spec, report, wasm_replayable=True, full_precision=True, path_type=path_type,
         waypoints=wps, bc_type="clamped" if path_type == "spline_smoothed" else None,
         blend_tolerance=blend_tol, smooth_tolerance=smooth_tol,
         note=note, native_trace=trace,
@@ -975,34 +1119,47 @@ def _gen_bimanual_and_action_chunks(seed: int) -> tuple[dict[str, Any], dict[str
 # ---------------------------------------------------------------------------
 def _gen_position_bounded_blending(seed: int) -> tuple[dict[str, Any], dict[str, Any]]:
     rng = np.random.default_rng(seed)
-    dof = int(rng.integers(3, 8))
-    n_wp = int(rng.integers(4, 10))
+    is_long = (seed % 50 == 49)
+    dof = int(rng.integers(4, 7)) if is_long else int(rng.integers(3, 8))
+    n_wp = int(rng.integers(300, 2001)) if is_long else int(rng.integers(4, 10))
     lb = -rng.uniform(1.0, 2.0, dof)
     ub = rng.uniform(1.0, 2.0, dof)
-    wps = rng.uniform(lb, ub, (n_wp, dof))
-    # Force several interior waypoints right onto or within margin of joint bounds (roboplan#375, toppra#250)
-    for _ in range(max(1, n_wp // 2)):
-        wi = int(rng.integers(0, n_wp))
-        ji = int(rng.integers(0, dof))
-        margin = float(rng.uniform(0.0, 0.04))
-        wps[wi, ji] = lb[ji] + margin if rng.random() < 0.5 else ub[ji] - margin
+    if is_long:
+        wps = np.zeros((n_wp, dof), dtype=float)
+        wps[0] = rng.uniform(0.5 * lb, 0.5 * ub, dof)
+        for i in range(1, n_wp):
+            nxt = wps[i - 1] + rng.uniform(-0.12, 0.12, dof)
+            wps[i] = np.clip(nxt, lb + 0.02, ub - 0.02)
+    else:
+        wps = rng.uniform(lb, ub, (n_wp, dof))
+        # Force several interior waypoints right onto or within margin of joint bounds (roboplan#375, toppra#250)
+        for _ in range(max(1, n_wp // 2)):
+            wi = int(rng.integers(0, n_wp))
+            ji = int(rng.integers(0, dof))
+            margin = float(rng.uniform(0.0, 0.04))
+            wps[wi, ji] = lb[ji] + margin if rng.random() < 0.5 else ub[ji] - margin
 
-    mode = seed % 2
-    if mode == 0:
-        blend_tol = float(rng.uniform(0.01, 0.15))
+    subkind = ""
+    smooth_tol: float | None = None
+    blend_tol: float | None = None
+    if is_long or seed % 2 == 0:
+        blend_tol = float(rng.uniform(0.01, 0.05) if is_long else rng.uniform(0.01, 0.15))
         path = vegam.BlendedPath(wps, blend_tol, lower_bound=lb, upper_bound=ub)
         path_type = "blended"
-        note = f"BlendedPath bounded, tol={blend_tol:.3f}"
+        if is_long:
+            subkind = "long_blended_path"
+            note = f"BlendedPath bounded long ({n_wp} wps), tol={blend_tol:.3f}"
+        else:
+            note = f"BlendedPath bounded, tol={blend_tol:.3f}"
     else:
         # Smooth a C0 piecewise-linear path whose segments lie strictly inside [lb, ub],
         # avoiding cubic-spline inter-waypoint overshoot exceeding the smoothing tube.
         coeffs = [np.stack([wps[i + 1] - wps[i], wps[i]]) for i in range(len(wps) - 1)]
         raw = vegam.PiecewisePolyPath(coeffs, [float(i) for i in range(len(wps))])
-        s_tol = float(rng.uniform(0.01, 0.1))
-        path = vegam.smooth_path(raw, s_tol, options=vegam.PathSmoothingOptions(lower_bound=lb, upper_bound=ub))
-        blend_tol = None
-        path_type = "spline_smoothed"
-        note = f"smooth_path(linear) bounded, tol={s_tol:.3f}"
+        smooth_tol = float(rng.uniform(0.01, 0.1))
+        path = vegam.smooth_path(raw, smooth_tol, options=vegam.PathSmoothingOptions(lower_bound=lb, upper_bound=ub))
+        path_type = "linear_smoothed"
+        note = f"smooth_path(linear) bounded, tol={smooth_tol:.3f}"
 
     vmax = rng.uniform(1.2, 3.0, dof)
     amax = rng.uniform(4.0, 12.0, dof)
@@ -1015,10 +1172,12 @@ def _gen_position_bounded_blending(seed: int) -> tuple[dict[str, Any], dict[str,
         check_jerk=True, expected_zero_end_accel=True,
     )
     report, trace = verify_plan_result(path, res, spec, ms, capture_trace=True)
+    report["subkind"] = subkind
     specimen = _base_specimen(
-        spec, report, wasm_replayable=False, path_type=path_type,
-        waypoints=wps, bc_type="clamped" if path_type == "spline_smoothed" else None,
-        blend_tolerance=blend_tol, note=note, native_trace=trace,
+        spec, report, wasm_replayable=False, full_precision=True, path_type=path_type,
+        waypoints=wps, bc_type=None,
+        blend_tolerance=blend_tol, smooth_tolerance=smooth_tol,
+        note=note, native_trace=trace,
     )
     return report, specimen
 

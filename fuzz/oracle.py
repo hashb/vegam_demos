@@ -23,11 +23,13 @@ class CaseSpec:
     v_scale: Callable[[float], float] | None = None
     a_scale: Callable[[float], float] | None = None
     j_scale: Callable[[float], float] | None = None
+    scale_s: list[float] | None = None
     tool_chain: Any | None = None
     tool_v_lim: float | np.ndarray | None = None
     tool_a_lim: float | np.ndarray | None = None
     tool_j_lim: float | np.ndarray | None = None
     tool_scale: Callable[[float], float] | None = None
+    tool_scale_s: list[float] | None = None
     dynamics: Any | None = None
     tau_lim: np.ndarray | None = None
     tau_dot_lim: np.ndarray | None = None
@@ -278,6 +280,22 @@ def _downsample_trace(
     }
 
 
+def _scale_profile_times(traj: Any, T: float, s_knots: list[float] | None, seg_samples: int = 64) -> np.ndarray:
+    if not s_knots or len(s_knots) < 2 or not (T > 0.0):
+        return np.empty(0, dtype=float)
+    pts: list[np.ndarray] = []
+    for k in range(len(s_knots) - 1):
+        t0 = float(np.clip(traj.time_at_path_position(float(s_knots[k])), 0.0, T))
+        t1 = float(np.clip(traj.time_at_path_position(float(s_knots[k + 1])), 0.0, T))
+        if not np.isfinite(t0):
+            continue
+        if not np.isfinite(t1) or t1 <= t0:
+            pts.append(np.array([t0], dtype=float))
+        else:
+            pts.append(np.linspace(t0, t1, seg_samples, dtype=float))
+    return np.concatenate(pts) if pts else np.empty(0, dtype=float)
+
+
 def verify_plan_result(
     path: Any,
     result: Any,
@@ -299,6 +317,7 @@ def verify_plan_result(
     ts_val = _safe_float(data.time_scaling, 1.0)
     report: dict[str, Any] = {
         "family": spec.family,
+        "subkind": "",
         "seed": spec.seed,
         "algorithm": spec.algorithm,
         "dof": spec.dof,
@@ -366,10 +385,15 @@ def verify_plan_result(
             trace = {"t": [0.0, 0.0], "q": [float(q_t0[0]), float(q_t0[0])], "qd": [0.0, 0.0], "qdd": [0.0, 0.0], "qddd": [0.0, 0.0], "joint": 0}
         return report, trace
 
-    # Build dense evaluation grid merging uniform samples + knot arrival times
+    # Build dense evaluation grid merging uniform samples + knot arrival times + scale-profile zones
     uniform = np.linspace(0.0, T, spec.n_samples)
     knots = np.clip(grid_times, 0.0, T)
-    ts = np.unique(np.concatenate([uniform, knots]))
+    extra_parts = [uniform, knots]
+    for s_knots in (spec.scale_s, spec.tool_scale_s):
+        st = _scale_profile_times(traj, T, s_knots)
+        if len(st):
+            extra_parts.append(st)
+    ts = np.unique(np.concatenate(extra_parts))
     if len(ts) < 2:
         ts = np.array([0.0, T], dtype=float)
 

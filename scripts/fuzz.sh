@@ -73,15 +73,19 @@ case "$mode" in
     ;;
   1m-quick)
     build_cpp_fuzzer
-    "$PWD/build/fuzz/native/vegam_fuzz_1m" --total 10000 --output-dir "$PWD/build/fuzz/1m-quick"
+    rc=0
+    "$PWD/build/fuzz/native/vegam_fuzz_1m" --total 10000 --output-dir "$PWD/build/fuzz/1m-quick" || rc=$?
     "$PY" fuzz/finalize_extended.py --dir "$PWD/build/fuzz/1m-quick"
+    exit "$rc"
     ;;
   1m)
     build_cpp_fuzzer
     local_out="$PWD/build/fuzz/extended-1m"
     if [[ "$publish" == 1 ]]; then local_out="$PWD/fuzz/results/extended-1m"; fi
-    "$PWD/build/fuzz/native/vegam_fuzz_1m" --total 1000000 --output-dir "$local_out"
+    rc=0
+    "$PWD/build/fuzz/native/vegam_fuzz_1m" --total 1000000 --output-dir "$local_out" || rc=$?
     "$PY" fuzz/finalize_extended.py --dir "$local_out"
+    exit "$rc"
     ;;
   serve)
     "$PY" fuzz/serve.py "$@"

@@ -35,7 +35,7 @@ Every non-rejection case is checked for:
 
 ## Run locally
 
-### Extended 1,000,000-case native C++17 suite (`fuzz/cpp/`)
+### Extended 1,000,000-case native C++17 suite (`vegam/tests/fuzz/`)
 
 ```sh
 make fuzz-1m         # Build vegam_fuzz_1m, run 1,000,000 cases + plots into build/fuzz/extended-1m/

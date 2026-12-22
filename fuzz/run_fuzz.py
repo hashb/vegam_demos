@@ -255,6 +255,7 @@ def run(args: argparse.Namespace) -> int:
     # Aggregate global & per-family metrics
     by_family: dict[str, list[dict[str, Any]]] = defaultdict(list)
     status_counts: Counter[str] = Counter()
+    subkind_counts: Counter[str] = Counter()
     outcome_counts: Counter[str] = Counter()
     all_solve_ms: list[float] = []
     all_v: list[float] = []
@@ -269,6 +270,8 @@ def run(args: argparse.Namespace) -> int:
         by_family[r["family"]].append(r)
         outcome_counts[r["outcome"]] += 1
         status_counts[str(r.get("status", "UNKNOWN"))] += 1
+        if r.get("subkind"):
+            subkind_counts[str(r["subkind"])] += 1
         if r.get("solve_ms") is not None and r["solve_ms"] >= 0:
             all_solve_ms.append(float(r["solve_ms"]))
         if r.get("v_ratio") is not None:
@@ -470,6 +473,7 @@ def run(args: argparse.Namespace) -> int:
             "worst_slow_seed": all_worst_slow_seed,
         },
         "status_counts": dict(status_counts.most_common()),
+        "subkind_counts": dict(sorted(subkind_counts.items())),
         "families": family_summaries,
         "repos": repo_summaries,
         "histograms": histograms,
@@ -529,6 +533,8 @@ def run(args: argparse.Namespace) -> int:
             if fs["slow_count"] > 0
         ]
         print(f"Slow (time_scaling > 1.05): {t['slow_count']} · worst: " + ", ".join(worst_notes))
+    if subkind_counts:
+        print("Subkinds: " + ", ".join(f"{k}={v}" for k, v in sorted(subkind_counts.items())))
     print(f"Elapsed: {elapsed:.2f}s ({summary['meta']['cases_per_sec']:.0f} cases/s) · Specimens saved: {len(specimens)}")
     print(f"Output: {out_dir}")
 

@@ -196,30 +196,96 @@ export function replaySpecimen(vegam, specimen, sampleCount = 301) {
 }
 
 export function buildPythonReproducer(sp) {
+  if (sp.path_type === 'waypoint_solver' || sp.algorithm === 'waypoint_solver') {
+    const wps = sp.waypoints || [];
+    const wpLines = wps.map((row) => `{${row.map((x) => JSON.stringify(x)).join(', ')}}`).join(', ');
+    const vLit = (sp.vmax || []).map((x) => JSON.stringify(x)).join(', ');
+    const aLit = (sp.amax || []).map((x) => JSON.stringify(x)).join(', ');
+    const jLit = (sp.jmax || []).map((x) => JSON.stringify(x)).join(', ');
+    const dof = sp.dof || (wps.length ? wps[0].length : 0);
+    return [
+      '// WaypointSolver is C++/WASM-only (not exposed in Python).',
+      '#include <iostream>',
+      '#include <vegam/all.hpp>',
+      '',
+      'int main() {',
+      `  vegam::Vectors wps = {${wpLines}};`,
+      `  vegam::Vector vmax(${dof}); vmax << ${vLit};`,
+      `  vegam::Vector amax(${dof}); amax << ${aLit};`,
+      `  vegam::Vector jmax(${dof}); jmax << ${jLit};`,
+      '  vegam::algorithm::WaypointSolver solver;',
+      '  auto result = solver.solve(wps, vmax, amax, jmax);',
+      "  std::cout << (result.trajectory ? result.trajectory->duration() : -1.0) << '\n';",
+      '  return 0;',
+      '}',
+    ].join('\n');
+  }
   const lines = [
     'import numpy as np',
     'import vegam',
     'from vegam import constraint',
-    '',
-    `waypoints = np.array(${JSON.stringify(sp.waypoints)})`,
   ];
+  if (sp.tool_chain) {
+    lines.push('from fuzz.kinematics import make_fr3_like_chain, make_ur5_like_chain');
+  }
+  if (sp.dynamics_dof) {
+    lines.push('from fuzz.kinematics import PlanarArmDynamics');
+  }
+  lines.push('', `waypoints = np.array(${JSON.stringify(sp.waypoints)})`);
+  const lb = sp.lower_bound;
+  const ub = sp.upper_bound;
   if (sp.path_type === 'blended') {
-    lines.push(`path = vegam.BlendedPath(waypoints, ${JSON.stringify(sp.blend_tolerance)})`);
+    const extra = [];
+    if (lb != null && ub != null) {
+      extra.push(`lower_bound=np.array(${JSON.stringify(lb)})`);
+      extra.push(`upper_bound=np.array(${JSON.stringify(ub)})`);
+    }
+    const suffix = extra.length ? `, ${extra.join(', ')}` : '';
+    lines.push(`path = vegam.BlendedPath(waypoints, ${JSON.stringify(sp.blend_tolerance)}${suffix})`);
   } else if (sp.path_type === 'hermite') {
     lines.push(`derivs = np.array(${JSON.stringify(sp.hermite_derivatives)})`);
     lines.push(`s_pos = np.array(${JSON.stringify(sp.path_positions)})`);
     lines.push('path = vegam.PiecewisePolyPath.cubic_hermite_spline(waypoints, derivs, s_pos)');
+  } else if (sp.path_type === 'linear_smoothed') {
+    lines.push('coeffs = [np.stack([waypoints[i + 1] - waypoints[i], waypoints[i]]) for i in range(len(waypoints) - 1)]');
+    lines.push('raw = vegam.PiecewisePolyPath(coeffs, [float(i) for i in range(len(waypoints))])');
+    if (lb != null && ub != null) {
+      lines.push(`sopts = vegam.PathSmoothingOptions(lower_bound=np.array(${JSON.stringify(lb)}), upper_bound=np.array(${JSON.stringify(ub)}))`);
+      lines.push(`path = vegam.smooth_path(raw, ${JSON.stringify(sp.smooth_tolerance)}, options=sopts)`);
+    } else {
+      lines.push(`path = vegam.smooth_path(raw, ${JSON.stringify(sp.smooth_tolerance)})`);
+    }
   } else if (sp.path_type === 'spline_smoothed') {
     lines.push(`raw = vegam.SplineInterpolator(waypoints, bc_type=${JSON.stringify(sp.bc_type || 'clamped')})`);
-    lines.push(`path = vegam.smooth_path(raw, ${sp.smooth_tolerance})`);
+    if (lb != null && ub != null) {
+      lines.push(`sopts = vegam.PathSmoothingOptions(lower_bound=np.array(${JSON.stringify(lb)}), upper_bound=np.array(${JSON.stringify(ub)}))`);
+      lines.push(`path = vegam.smooth_path(raw, ${JSON.stringify(sp.smooth_tolerance)}, options=sopts)`);
+    } else {
+      lines.push(`path = vegam.smooth_path(raw, ${JSON.stringify(sp.smooth_tolerance)})`);
+    }
   } else {
     const posArg = sp.path_positions ? `, path_positions=np.array(${JSON.stringify(sp.path_positions)})` : '';
-    lines.push(`path = vegam.SplineInterpolator(waypoints${posArg}, bc_type=${JSON.stringify(sp.bc_type || 'clamped')})`);
+    const bc = (sp.bc_order && sp.bc_start != null && sp.bc_end != null)
+      ? `((${sp.bc_order}, np.array(${JSON.stringify(sp.bc_start)})), (${sp.bc_order}, np.array(${JSON.stringify(sp.bc_end)})))`
+      : JSON.stringify(sp.bc_type || 'clamped');
+    lines.push(`path = vegam.SplineInterpolator(waypoints${posArg}, bc_type=${bc})`);
   }
   if (sp.scale) {
     lines.push(`scale = lambda s: float(np.interp(s, ${JSON.stringify(sp.scale.s)}, ${JSON.stringify(sp.scale.v)}))`);
   }
   const sArg = sp.scale ? ', scale=scale' : '';
+  let tsArg = '';
+  if (sp.tool_chain) {
+    const fn = sp.tool_chain.includes('fr3') ? 'make_fr3_like_chain' : 'make_ur5_like_chain';
+    lines.push(`chain = ${fn}()`);
+    if (sp.tool_scale) {
+      lines.push(`tool_scale = lambda s: float(np.interp(s, ${JSON.stringify(sp.tool_scale.s)}, ${JSON.stringify(sp.tool_scale.v)}))`);
+      tsArg = ', scale=tool_scale';
+    }
+  }
+  if (sp.dynamics_dof) {
+    lines.push(`dyn = PlanarArmDynamics(${sp.dynamics_dof})`);
+  }
   lines.push('limits = [');
   if (sp.vmax) lines.push(`    constraint.JointVelocity(${JSON.stringify(sp.vmax)}${sArg}),`);
   else if (sp.vmax_asym) lines.push(`    constraint.JointVelocity(${JSON.stringify(sp.vmax_asym)}${sArg}),`);
@@ -227,11 +293,32 @@ export function buildPythonReproducer(sp) {
   else if (sp.amax_asym) lines.push(`    constraint.JointAcceleration(${JSON.stringify(sp.amax_asym)}${sArg}),`);
   if (sp.jmax) lines.push(`    constraint.JointJerk(${JSON.stringify(sp.jmax)}${sArg}),`);
   else if (sp.jmax_asym) lines.push(`    constraint.JointJerk(${JSON.stringify(sp.jmax_asym)}${sArg}),`);
+  if (sp.tool_chain) {
+    const isAxis = sp.tool_mode === 'axis';
+    if (sp.tool_v_lim) {
+      const lit = JSON.stringify(isAxis ? sp.tool_v_lim : (Array.isArray(sp.tool_v_lim) ? sp.tool_v_lim[0] : sp.tool_v_lim));
+      lines.push(`    constraint.${isAxis ? 'ToolVelocity' : 'ToolVelocityNorm'}(chain.tool_vel, ${lit}${tsArg}),`);
+    }
+    if (sp.tool_a_lim) {
+      const lit = JSON.stringify(isAxis ? sp.tool_a_lim : (Array.isArray(sp.tool_a_lim) ? sp.tool_a_lim[0] : sp.tool_a_lim));
+      lines.push(`    constraint.${isAxis ? 'ToolAcceleration' : 'ToolAccelerationNorm'}(chain.tool_acc, ${lit}${tsArg}),`);
+    }
+    if (sp.tool_j_lim) {
+      const lit = JSON.stringify(isAxis ? sp.tool_j_lim : (Array.isArray(sp.tool_j_lim) ? sp.tool_j_lim[0] : sp.tool_j_lim));
+      lines.push(`    constraint.${isAxis ? 'ToolJerk' : 'ToolJerkNorm'}(chain.tool_jerk, ${lit}${tsArg}),`);
+    }
+  }
+  if (sp.dynamics_dof) {
+    if (sp.tau_lim) lines.push(`    constraint.JointTorque(dyn.inv_dyn, ${JSON.stringify(sp.tau_lim)}),`);
+    if (sp.tau_dot_lim) lines.push(`    constraint.JointTorqueRate.from_inverse_dynamics_dot(dyn.inv_dyn_dot, ${JSON.stringify(sp.tau_dot_lim)}),`);
+  }
   lines.push(']');
   const optParts = [`algorithm=${JSON.stringify(sp.options?.algorithm || sp.algorithm || 'auto')}`];
   if (sp.options?.intervals > 0) optParts.push(`intervals=${sp.options.intervals}`);
+  if (sp.gridpoints) optParts.push(`gridpoints=np.array(${JSON.stringify(sp.gridpoints)})`);
   if (sp.options?.duration > 0) optParts.push(`duration=${sp.options.duration}`);
   if (sp.options?.cycle_time > 0) optParts.push(`cycle_time=${sp.options.cycle_time}`);
+  if (sp.options?.output) optParts.push(`parameterizer=${JSON.stringify(sp.options.output)}`);
   lines.push(`result = vegam.plan(path, limits, ${optParts.join(', ')})`);
   lines.push('print(result.status, result.data.message, result.trajectory.duration if result.trajectory else None)');
   return lines.join('\n');
