@@ -97,6 +97,7 @@ export function replaySpecimen(vegam, specimen, sampleCount = 301) {
     const planOpts = {
       algorithm: opt.algorithm || specimen.algorithm || 'auto',
       enforcement: opt.enforcement !== false,
+      conservative: Boolean(opt.conservative),
     };
     if (opt.intervals > 0) planOpts.intervals = opt.intervals;
     if (opt.duration > 0) planOpts.duration = opt.duration;
@@ -319,7 +320,12 @@ export function buildPythonReproducer(sp) {
   if (sp.options?.duration > 0) optParts.push(`duration=${sp.options.duration}`);
   if (sp.options?.cycle_time > 0) optParts.push(`cycle_time=${sp.options.cycle_time}`);
   if (sp.options?.output) optParts.push(`parameterizer=${JSON.stringify(sp.options.output)}`);
-  lines.push(`result = vegam.plan(path, limits, ${optParts.join(', ')})`);
+  if (sp.options?.conservative) {
+    lines.push(`options = vegam.conservative_plan_options(${optParts.join(', ')})`);
+    lines.push('result = vegam.plan(path, limits, options=options)');
+  } else {
+    lines.push(`result = vegam.plan(path, limits, ${optParts.join(', ')})`);
+  }
   lines.push('print(result.status, result.data.message, result.trajectory.duration if result.trajectory else None)');
   return lines.join('\n');
 }

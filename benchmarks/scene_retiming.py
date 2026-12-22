@@ -7,7 +7,7 @@ from time import perf_counter_ns
 
 import numpy as np
 
-from study import measure
+from study import measure, plan_options
 
 # Joint limits (Panda: Franka datasheet; UR5: UR datasheet for v/tau, a/j assumed).
 ROBOTS = {
@@ -132,7 +132,8 @@ def prepare(method, points, limits, dynamics, args):
         return [algorithm.TOPPRA(path, pcs, options=options)]
     if method == "TOPPRA3 + deviation":
         path = vegam.smooth_path(path, args.deviation, grid)
-    return [algorithm.TOPPRA3(path, pcs + [vg.JointJerk(j)], options=vegam.PlanOptions(gridpoints=grid))]
+    preset = getattr(args, "preset", "default")
+    return [algorithm.TOPPRA3(path, pcs + [vg.JointJerk(j)], options=plan_options(vegam, preset, gridpoints=grid))]
 
 
 def check(module, env, limits, dynamics, count, method, solvers, trajectories):

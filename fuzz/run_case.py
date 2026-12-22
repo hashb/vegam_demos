@@ -34,11 +34,25 @@ DATASETS: dict[str, dict[str, Any]] = {
         "dir": _ROOT_DIR / "fuzz" / "results" / "extended-1m",
         "engine": "cpp",
         "stride": 10_000_000,
+        "conservative": False,
+    },
+    "extended-1m-conservative": {
+        "dir": _ROOT_DIR / "fuzz" / "results" / "extended-1m-conservative",
+        "engine": "cpp",
+        "stride": 10_000_000,
+        "conservative": True,
     },
     "standard": {
         "dir": _ROOT_DIR / "fuzz" / "results",
         "engine": "py",
         "stride": 100_000,
+        "conservative": False,
+    },
+    "standard-conservative": {
+        "dir": _ROOT_DIR / "fuzz" / "results" / "conservative",
+        "engine": "py",
+        "stride": 100_000,
+        "conservative": True,
     },
 }
 
@@ -107,11 +121,11 @@ def load_dataset_index(dataset_name: str = "extended-1m") -> dict[str, Any]:
         return index
 
 
-def _engine_to_dataset(engine: str) -> str:
+def _engine_to_dataset(engine: str, *, conservative: bool = False) -> str:
     if engine == "cpp":
-        return "extended-1m"
+        return "extended-1m-conservative" if conservative else "extended-1m"
     if engine == "py":
-        return "standard"
+        return "standard-conservative" if conservative else "standard"
     raise ValueError(f"Unknown engine '{engine}'. Expected 'cpp' or 'py'.")
 
 
@@ -126,6 +140,7 @@ def _build_ref_info(index: dict[str, Any], fam: dict[str, Any], seed: int, engin
     return {
         "engine": eng,
         "dataset": index["dataset"],
+        "conservative": bool(DATASETS.get(index["dataset"], {}).get("conservative", False)),
         "family": fid,
         "seed": seed,
         "case_id": f"{eng}:{fid}:{seed}",
@@ -158,11 +173,13 @@ def parse_case_ref(
     if default_engine is not None and default_engine not in ("cpp", "py"):
         raise ValueError(f"Invalid engine '{default_engine}'. Expected 'cpp' or 'py'.")
 
+    is_cons = bool(DATASETS.get(dataset, {}).get("conservative", False))
+
     # 1. Global index: "#543210" or "543210"
     if text.startswith("#") or text.isdigit():
         raw_idx = text[1:] if text.startswith("#") else text
         gidx = _parse_uint(raw_idx, "global index")
-        target_ds = _engine_to_dataset(default_engine) if default_engine else dataset
+        target_ds = _engine_to_dataset(default_engine, conservative=is_cons) if default_engine else dataset
         index = load_dataset_index(target_ds)
         if gidx >= index["total_cases"]:
             raise ValueError(
@@ -180,7 +197,7 @@ def parse_case_ref(
         parts = text.split(":")
         if len(parts) == 3 and parts[0] in ("cpp", "py"):
             eng, fam_id, seed_str = parts
-            index = load_dataset_index(_engine_to_dataset(eng))
+            index = load_dataset_index(_engine_to_dataset(eng, conservative=is_cons))
             fam = index["by_id"].get(fam_id)
             if fam is None:
                 raise ValueError(f"Unknown family '{fam_id}'.")
@@ -188,7 +205,7 @@ def parse_case_ref(
             return _build_ref_info(index, fam, seed, eng)
         if len(parts) == 2:
             fam_id, seed_str = parts
-            target_ds = _engine_to_dataset(default_engine) if default_engine else dataset
+            target_ds = _engine_to_dataset(default_engine, conservative=is_cons) if default_engine else dataset
             index = load_dataset_index(target_ds)
             fam = index["by_id"].get(fam_id)
             if fam is None:
@@ -206,7 +223,7 @@ def parse_case_ref(
         if len(parts) != 2:
             raise ValueError(f"Invalid family index reference '{text}'. Expected <family>#<k>.")
         fam_id, k_str = parts[0].strip(), parts[1].strip()
-        target_ds = _engine_to_dataset(default_engine) if default_engine else dataset
+        target_ds = _engine_to_dataset(default_engine, conservative=is_cons) if default_engine else dataset
         index = load_dataset_index(target_ds)
         fam = index["by_id"].get(fam_id)
         if fam is None:
@@ -274,13 +291,14 @@ def _minimal_specimen(
     }
 
 
-def _run_cpp_case(family: str, seed: int) -> dict[str, Any]:
+def _run_cpp_case(family: str, seed: int, *, conservative: bool = False) -> dict[str, Any]:
     if not _CPP_BIN.exists():
         raise FileNotFoundError(
             f"Native C++17 binary not found at {_CPP_BIN}. Build it with: bash scripts/fuzz.sh 1m-quick"
         )
+    preset_flag = "--conservative" if conservative else "--default-options"
     proc = subprocess.run(
-        [str(_CPP_BIN), "--case", f"{family}:{seed}"],
+        [str(_CPP_BIN), "--case", f"{family}:{seed}", preset_flag],
         capture_output=True,
         text=True,
         timeout=30,
@@ -302,12 +320,13 @@ def _run_cpp_case(family: str, seed: int) -> dict[str, Any]:
     return sp
 
 
-def _run_py_case(family: str, seed: int) -> dict[str, Any]:
-    from fuzz.families import FAMILY_MAP  # lazy import so C++ mode stays fast
+def _run_py_case(family: str, seed: int, *, conservative: bool = False) -> dict[str, Any]:
+    from fuzz.families import FAMILY_MAP, set_conservative_options  # lazy import so C++ mode stays fast
 
     fam = FAMILY_MAP.get(family)
     if fam is None:
         raise ValueError(f"Unknown Python family '{family}'.")
+    set_conservative_options(conservative)
     try:
         report, sp = fam.fn(int(seed))
     except Exception as exc:
@@ -344,10 +363,12 @@ def run_case_specimen(ref_info: dict[str, Any]) -> dict[str, Any]:
     eng = ref_info["engine"]
     fam = ref_info["family"]
     seed = int(ref_info["seed"])
+    ds_cfg = DATASETS.get(ref_info.get("dataset") or "", {})
+    conservative = bool(ref_info.get("conservative", ds_cfg.get("conservative", False)))
     if eng == "cpp":
-        sp = _run_cpp_case(fam, seed)
+        sp = _run_cpp_case(fam, seed, conservative=conservative)
     elif eng == "py":
-        sp = _run_py_case(fam, seed)
+        sp = _run_py_case(fam, seed, conservative=conservative)
     else:
         raise ValueError(f"Unsupported engine '{eng}'.")
 
@@ -522,7 +543,11 @@ def build_python_reproducer(sp: dict[str, Any]) -> str:
         opt_parts.append(f"cycle_time={opts['cycle_time']}")
     if opts.get("output"):
         opt_parts.append(f"parameterizer={json.dumps(opts['output'])}")
-    lines.append(f"result = vegam.plan(path, limits, {', '.join(opt_parts)})")
+    if opts.get("conservative"):
+        lines.append(f"options = vegam.conservative_plan_options({', '.join(opt_parts)})")
+        lines.append("result = vegam.plan(path, limits, options=options)")
+    else:
+        lines.append(f"result = vegam.plan(path, limits, {', '.join(opt_parts)})")
     lines.append("print(result.status, result.data.message, result.trajectory.duration if result.trajectory else None)")
     return "\n".join(lines)
 
@@ -572,11 +597,14 @@ def main() -> int:
     parser.add_argument("--dataset", choices=sorted(DATASETS), default="extended-1m", help="Default dataset for unqualified references.")
     parser.add_argument("--engine", choices=("cpp", "py"), default=None, help="Override execution engine (cpp or py).")
     parser.add_argument("--json", action="store_true", help="Emit full specimen JSON.")
+    parser.add_argument("--preset", choices=("default", "conservative"), default=None, help="Override PlanOptions preset (default or conservative).")
     parser.add_argument("--repro", action="store_true", help="Emit a standalone Python reproducer script.")
     args = parser.parse_args()
 
     try:
         ref = parse_case_ref(args.case_id, dataset=args.dataset, default_engine=args.engine)
+        if args.preset is not None:
+            ref["conservative"] = args.preset == "conservative"
         sp = run_case_specimen(ref)
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)

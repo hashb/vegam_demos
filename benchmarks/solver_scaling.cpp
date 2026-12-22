@@ -14,7 +14,7 @@ double uni(std::mt19937_64& rng, double a, double b) {
 
 template <class Solver>
 void run(const Vectors& points, int intervals, int seed, int rep, const char* method,
-         bool enforce) {
+         bool enforce, bool conservative) {
   bench::Timer timer;
   auto path = PiecewisePolyPath::cubicSpline(points, Vector::LinSpaced(points.size(), 0, 1),
                                              {BoundaryCond::Clamped, BoundaryCond::Clamped});
@@ -23,7 +23,8 @@ void run(const Vectors& points, int intervals, int seed, int rep, const char* me
       std::make_shared<constraint::JointAcceleration>(Vector::Constant(6, 5.0))};
   if constexpr (std::is_same_v<Solver, algorithm::TOPPRA3>)
     constraints.push_back(std::make_shared<constraint::JointJerk>(Vector::Constant(6, 30.0)));
-  PlanOptions options;
+  PlanOptions options =
+      enforce ? (conservative ? conservativePlanOptions() : defaultPlanOptions()) : PlanOptions();
   options.intervals = intervals;
   if (!enforce) options.enforcement.max_iterations = 0;
   Solver solver(path, constraints, options);
@@ -44,8 +45,31 @@ void run(const Vectors& points, int intervals, int seed, int rep, const char* me
 }
 
 int main(int argc, char** argv) {
-  const int reps = argc > 1 ? std::stoi(argv[1]) : 3, warmups = argc > 2 ? std::stoi(argv[2]) : 1;
-  if (argc > 3 || reps < 1 || warmups < 0) return 2;
+  int reps = 3, warmups = 1;
+  int pos = 0;
+  bool conservative = false;
+  for (int i = 1; i < argc; ++i) {
+    const std::string arg = argv[i];
+    if (arg == "--conservative") {
+      conservative = true;
+    } else if (arg == "--default") {
+      conservative = false;
+    } else if (arg == "--preset" && i + 1 < argc) {
+      const std::string val = argv[++i];
+      if (val == "conservative") conservative = true;
+      else if (val == "default") conservative = false;
+      else return 2;
+    } else if (pos == 0) {
+      reps = std::stoi(arg);
+      ++pos;
+    } else if (pos == 1) {
+      warmups = std::stoi(arg);
+      ++pos;
+    } else {
+      return 2;
+    }
+  }
+  if (reps < 1 || warmups < 0) return 2;
   std::cout << std::setprecision(12);
   bench::header(",v_ratio,a_ratio,success");
   for (int n : {50, 100, 200, 400}) {
@@ -58,9 +82,9 @@ int main(int argc, char** argv) {
         points.push_back(q);
       }
       for (int rep = -warmups; rep < reps; ++rep) {
-        run<algorithm::TOPPRA>(points, n, seed, rep, "TOPPRA", false);
-        run<algorithm::TOPPRA3>(points, n, seed, rep, "TOPPRA3", false);
-        run<algorithm::TOPPRA3>(points, n, seed, rep, "TOPPRA3 + enforcement", true);
+        run<algorithm::TOPPRA>(points, n, seed, rep, "TOPPRA", false, conservative);
+        run<algorithm::TOPPRA3>(points, n, seed, rep, "TOPPRA3", false, conservative);
+        run<algorithm::TOPPRA3>(points, n, seed, rep, "TOPPRA3 + enforcement", true, conservative);
       }
     }
   }

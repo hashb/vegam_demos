@@ -119,3 +119,21 @@ def check_limits(solvers, trajectories, limits, count):
         else int(max(peaks) <= 1.01),
         grid_points=sum(len(s.problem_data.gridpoints) for s in solvers),
     )
+
+
+def plan_options(vegam, preset="default", **kwargs):
+    """Build vegam.PlanOptions for the requested preset ('default' or 'conservative')."""
+    if preset == "conservative":
+        fn = getattr(vegam, "conservative_plan_options", None)
+        if fn is None:
+            raise RuntimeError(
+                "Installed vegam package does not provide conservative_plan_options(). "
+                "Install vegam from a checkout with PR #26+."
+            )
+        return fn(**kwargs)
+    if preset != "default":
+        raise ValueError(f"Unknown plan options preset: {preset!r}")
+    fn = getattr(vegam, "default_plan_options", None)
+    if fn is not None:
+        return fn(**kwargs)
+    return vegam.PlanOptions(**kwargs)

@@ -5,7 +5,7 @@ from functools import partial
 
 import numpy as np
 
-from study import check_limits, measure
+from study import check_limits, measure, plan_options
 
 DOF = 6
 VLIM, ALIM, JLIM = 2.0, 8.0, 80.0
@@ -38,7 +38,7 @@ def options(parser):
     parser.add_argument("--seed", type=int, default=0)
 
 
-def prepare(wp, kind, value, limits):
+def prepare(wp, kind, value, limits, preset="default"):
     import vegam
     from vegam import algorithm, constraint
 
@@ -48,21 +48,26 @@ def prepare(wp, kind, value, limits):
         constraint.JointJerk(limits[2]),
     ]
     if kind == "stop":
-        return [algorithm.TOPPRA3(vegam.BlendedPath(wp[i : i + 2], tolerance=0.01), pcs) for i in range(len(wp) - 1)]
+        opts = plan_options(vegam, preset)
+        return [
+            algorithm.TOPPRA3(vegam.BlendedPath(wp[i : i + 2], tolerance=0.01), pcs, options=opts)
+            for i in range(len(wp) - 1)
+        ]
     if kind == "line":
         # Smooth on the grid TOPPRA3 proposes for the lines, and solve on it.
         path = lines(wp)
         grid = algorithm.TOPPRA3(path, pcs).gridpoints
-        options = vegam.PlanOptions(gridpoints=grid)
-        return [algorithm.TOPPRA3(vegam.smooth_path(path, value, grid), pcs, options=options)]
+        opts = plan_options(vegam, preset, gridpoints=grid)
+        return [algorithm.TOPPRA3(vegam.smooth_path(path, value, grid), pcs, options=opts)]
     if kind == "blend":
         path = vegam.BlendedPath(wp, tolerance=value)
     else:
         path = vegam.SplineInterpolator(wp, line_positions(wp), bc_type="clamped")
-    return [algorithm.TOPPRA3(path, pcs)]
+    return [algorithm.TOPPRA3(path, pcs, options=plan_options(vegam, preset))]
 
 
 def run(args):
+    preset = getattr(args, "preset", "default")
     rng = np.random.default_rng(args.seed)
     limits = [np.full(DOF, bound) for bound in (VLIM, ALIM, JLIM)]
     check = partial(check_limits, limits=limits, count=args.samples)
@@ -83,4 +88,6 @@ def run(args):
         for key in range(n_paths):
             wp = rng.uniform(-amplitude, amplitude, (count, DOF))
             for method, kind, value in variants:
-                yield from measure(run_args, str(count), method, key, partial(prepare, wp, kind, value, limits), check)
+                yield from measure(
+                    run_args, str(count), method, key, partial(prepare, wp, kind, value, limits, preset), check
+                )

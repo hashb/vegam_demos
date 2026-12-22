@@ -61,6 +61,10 @@
           <option>TOPPRA</option>
           <option value="waypoint">Waypoint Solver (Experimental)</option>
         </select></label>
+        <label>Plan options<select id="preset" aria-label="Plan options preset">
+          <option value="default" selected>Default</option>
+          <option value="conservative">Conservative</option>
+        </select></label>
         <label class="grid-picker">Grid points <input type="range" min="0" max="6" value="3" id="grid"><output for="grid">321</output></label>
         <label class="grid-picker" hidden>Waypoints <input type="range" min="0" max="3" value="2" id="waypoints"><output for="waypoints">11</output></label>
         <div class="metric">Solve time (browser)<strong id="solve">—</strong></div>
@@ -152,7 +156,13 @@
       <p class="note">All four engines agree on duration within 0.34 µs. Between grid points, motion can exceed the requested limits. <a href="ur5e/results/m4-max/checks.csv">View sampled checks</a></p>
     </section>
     <section>
-      <h2>More benchmark studies</h2>
+      <div class="row wrap">
+        <h2>More benchmark studies</h2>
+        <label>Plan options<select id="studyPreset" aria-label="Study plan options preset">
+          <option value="default" selected>Default</option>
+          <option value="conservative">Conservative</option>
+        </select></label>
+      </div>
       <div class="panel studies">
         <a href="results/m4-max/solver_scaling/report.png">Solver scaling<span>Cost of enforcing limits as the grid grows</span></a>
         <a href="results/m4-max/waypoint_quality/report.png">Waypoint quality<span>Pose error, duration and jerk variation</span></a>
@@ -164,7 +174,7 @@
     <footer>
       <a href="../">← Demo gallery</a>
       <a href="ur5e/results/m4-max/scaling.csv">Timing CSV</a>
-      <a href="results/m4-max/scene_retiming/summary.csv">Scene CSV</a>
+      <a id="sceneCsvLink" href="results/m4-max/scene_retiming/summary.csv">Scene CSV</a>
       <a href="https://docs.vegam.fyi/">Documentation ↗</a>
       <a href="https://github.com/hashb/vegam_demos/tree/main/benchmarks">Methodology ↗</a>
       <a href="https://github.com/hashb/vegam_demos/tree/main/benchmarks#reproduce">Reproduce results ↗</a>

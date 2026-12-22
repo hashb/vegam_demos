@@ -27,13 +27,14 @@ if str(_ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(_ROOT_DIR))
 
 from fuzz.explain import enrich_directory  # noqa: E402
-from fuzz.families import FAMILIES, FAMILY_MAP  # noqa: E402
+from fuzz.families import FAMILIES, FAMILY_MAP, set_conservative_options  # noqa: E402
 from fuzz.issues import ISSUE_MAP, ISSUES, REPOS  # noqa: E402
 
 
-def _worker(task: tuple[str, int, bool]) -> tuple[dict[str, Any], dict[str, Any] | None]:
-    """Top-level picklable worker executing a single (family_id, seed) fuzz case."""
-    family_id, seed, want_specimen = task
+def _worker(task: tuple[str, int, bool, bool]) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Top-level picklable worker executing a single (family_id, seed, want_specimen, conservative) fuzz case."""
+    family_id, seed, want_specimen, conservative = task
+    set_conservative_options(conservative)
     fam = FAMILY_MAP[family_id]
     try:
         report, specimen = fam.fn(seed)
@@ -190,17 +191,21 @@ def run(args: argparse.Namespace) -> int:
             return 2
         selected_fams = [f for f in FAMILIES if f.id in wanted]
 
+    conservative = bool(getattr(args, "conservative", False) or getattr(args, "preset", "default") == "conservative")
+    preset_name = "conservative" if conservative else "default"
+    set_conservative_options(conservative)
+
     base_n = 50 if args.quick else args.cases_per_family
-    tasks: list[tuple[str, int, bool]] = []
+    tasks: list[tuple[str, int, bool, bool]] = []
     for fi, fam in enumerate(selected_fams):
         count = base_n if args.uniform else max(10, int(round(base_n * fam.default_weight)))
         fam_base_seed = args.seed + fi * 100_000
         # Capture specimens for the first 3 seeds of each family deterministically
         for i in range(count):
-            tasks.append((fam.id, fam_base_seed + i, i < 3))
+            tasks.append((fam.id, fam_base_seed + i, i < 3, conservative))
 
     workers = max(1, min(args.workers, len(tasks)))
-    print(f"Running {len(tasks)} fuzz cases across {len(selected_fams)} families (workers={workers}, vegam={vegam.__version__})...")
+    print(f"Running {len(tasks)} fuzz cases across {len(selected_fams)} families (workers={workers}, vegam={vegam.__version__}, preset={preset_name})...")
 
     t0 = time.perf_counter()
     trials_path = out_dir / "trials.jsonl"
@@ -441,6 +446,7 @@ def run(args: argparse.Namespace) -> int:
     summary: dict[str, Any] = {
         "meta": {
             "vegam_version": getattr(vegam, "__version__", "unknown"),
+            "preset": preset_name,
             "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "platform": f"{platform.system()} {platform.machine()}",
             "python_version": platform.python_version(),
@@ -553,6 +559,8 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=20261221, help="Base PRNG seed.")
     parser.add_argument("--workers", type=int, default=min(os.cpu_count() or 4, 12), help="Worker processes.")
     parser.add_argument("--output-dir", type=str, default=str(_SCRIPT_DIR / "results"), help="Directory for output files.")
+    parser.add_argument("--preset", choices=("default", "conservative"), default="default", help="vegam PlanOptions preset (default or conservative).")
+    parser.add_argument("--conservative", action="store_true", help="Shorthand for --preset conservative.")
     parser.add_argument("--plot", action="store_true", help="Generate overview.png and issues_matrix.png.")
     args = parser.parse_args()
     return run(args)

@@ -131,3 +131,63 @@ def test_c1_c4_c8_cpp_fuzzer() -> None:
         for fam_entry in summary["families"]:
             assert "slow_count" in fam_entry
             assert "worst_time_scaling" in fam_entry
+        assert summary["meta"]["preset"] == "default"
+
+
+def test_python_conservative_preset() -> None:
+    from fuzz.families import (
+        _gen_hairpin_reversals,
+        _gen_path_varying_limits,
+        set_conservative_options,
+        use_conservative_options,
+    )
+
+    prev = use_conservative_options()
+    set_conservative_options(True)
+    try:
+        rep_h, sp_h = _gen_hairpin_reversals(1001)
+        rep_v, sp_v = _gen_path_varying_limits(1000)
+        assert rep_h["outcome"] == "PASS", rep_h
+        assert rep_v["outcome"] == "PASS", rep_v
+        assert sp_h["options"]["conservative"] is True
+        assert sp_v["options"]["conservative"] is True
+    finally:
+        set_conservative_options(prev)
+
+    _, sp_def = _gen_hairpin_reversals(1001)
+    assert sp_def["options"]["conservative"] is False
+
+
+def test_cpp_conservative_preset() -> None:
+    cpp_bin = _find_cpp_bin()
+    if cpp_bin is None:
+        pytest.skip("vegam_fuzz_1m binary not built")
+
+    raw = subprocess.check_output(
+        [str(cpp_bin), "--case", "hairpin_reversals:1001", "--conservative"], text=True
+    )
+    sp = json.loads(raw)
+    assert sp["outcome"] == "PASS", sp
+    assert sp["options"]["conservative"] is True
+
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.check_call(
+            [
+                str(cpp_bin),
+                "--total",
+                "180",
+                "--seed",
+                "777000000",
+                "--threads",
+                "2",
+                "--conservative",
+                "--skip-narrow-drops",
+                "--output-dir",
+                tmp,
+            ]
+        )
+        summary = json.loads((Path(tmp) / "raw_summary.json").read_text(encoding="utf-8"))
+        assert summary["meta"]["preset"] == "conservative"
+        assert summary["totals"]["solver_fail"] == 0
+        assert summary["totals"]["oracle_fail"] == 0
+        assert summary["totals"]["exception"] == 0

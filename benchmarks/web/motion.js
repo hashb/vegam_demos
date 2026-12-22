@@ -82,14 +82,15 @@ function largestStep(path, trajectory, grid) {
   return largest;
 }
 
-function solve(vegam, path, gridpoints, jerk, acceleration, scale, scene = false) {
+function solve(vegam, path, gridpoints, jerk, acceleration, scale, scene = false, conservative = false) {
   const limits = new vegam.Constraints();
   let result;
   try {
     limits.jointVelocity(Array(6).fill(Math.PI), scale);
     limits.jointAcceleration(Array(6).fill(acceleration), scale);
     if (jerk) limits.jointJerk(Array(6).fill(jerkLimit));
-    result = vegam.plan(path, limits, {gridpoints, enforcement: jerk});
+    const options = conservative ? {gridpoints, enforcement: jerk, conservative: true} : {gridpoints, enforcement: jerk};
+    result = vegam.plan(path, limits, options);
     if (!result.ok) throw new Error(result.message || result.status);
     const {trajectory, duration, computeTime} = result;
     const samples = scene ? trajectory.evalAt(uniform(4001).map(t => t * duration)) : trajectory.sample(0.002);
@@ -103,14 +104,14 @@ function solve(vegam, path, gridpoints, jerk, acceleration, scale, scene = false
   }
 }
 
-export function replay(vegam, move, count, jerk) {
+export function replay(vegam, move, count, jerk, conservative = false) {
   const path = vegam.Path.cubicSpline(transfer(move), 6, 'natural', uniform(41));
   const s = uniform(count);
   const v = s.map(x => {
     const t = clamp((Math.min(x, 1 - x) - 0.2) / 0.1);
     return 0.3 + 0.7 * t * t * (3 - 2 * t);
   });
-  return solve(vegam, path, s, jerk, 15, {s, v});
+  return solve(vegam, path, s, jerk, 15, {s, v}, false, conservative);
 }
 
 // Use equally spaced poses from the same input, including both endpoints.
@@ -131,7 +132,7 @@ export function waypointReplay(vegam, move, count) {
 
 // MotionBenchMaker UR5 bookshelf_small input 16. Use chord-length knots,
 // clamped ends and 20 intervals per segment for both solvers.
-export function bookshelf(vegam, points, jerk) {
+export function bookshelf(vegam, points, jerk, conservative = false) {
   const distance = [0];
   for (let i = 1; i < points.length; i++) {
     distance.push(distance.at(-1) + Math.hypot(...points[i].map((x, j) => x - points[i-1][j])));
@@ -140,5 +141,5 @@ export function bookshelf(vegam, points, jerk) {
   const grid = knots.slice(1).flatMap((x, i) =>
     Array.from({length: 20}, (_, k) => knots[i] + (x - knots[i]) * k / 20));
   const path = vegam.Path.cubicSpline(points.flat(), 6, 'clamped', knots);
-  return solve(vegam, path, [...grid, 1], jerk, 8, null, true);
+  return solve(vegam, path, [...grid, 1], jerk, 8, null, true, conservative);
 }

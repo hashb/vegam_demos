@@ -4,7 +4,7 @@ from functools import partial
 
 import numpy as np
 
-from study import check_limits, measure
+from study import check_limits, measure, plan_options
 
 
 def options(parser):
@@ -32,7 +32,7 @@ def options(parser):
     parser.add_argument("--samples", type=int, default=20001)
 
 
-def prepare(points, limits, density, jerk):
+def prepare(points, limits, density, jerk, preset="default"):
     import vegam
     from vegam import algorithm, constraint
 
@@ -43,13 +43,14 @@ def prepare(points, limits, density, jerk):
     else:
         grid = np.linspace(0, 1, int(density) * (len(points) - 1) + 1)
     if jerk:
-        options = vegam.PlanOptions(gridpoints=grid)
+        options = plan_options(vegam, preset, gridpoints=grid)
         return [algorithm.TOPPRA3(path, pcs + [constraint.JointJerk(limits[2])], options=options)]
     options = vegam.PlanOptions(gridpoints=grid, enforcement=vegam.LimitEnforcementOptions(max_iterations=0))
     return [algorithm.TOPPRA(path, pcs, options=options)]
 
 
 def run(args):
+    preset = getattr(args, "preset", "default")
     densities = args.gridpoints_per_segment
     if any(d != "auto" and (not d.isdigit() or int(d) < 1) for d in densities):
         raise ValueError("Use positive grid intervals or auto")
@@ -70,7 +71,7 @@ def run(args):
                         density,
                         method,
                         seed,
-                        partial(prepare, points, limits, density, jerk),
+                        partial(prepare, points, limits, density, jerk, preset),
                         partial(check_limits, limits=limits if jerk else limits[:2], count=args.samples),
                     )
                 )

@@ -6,9 +6,18 @@ const $ = id => document.getElementById(id);
 const time = $('time');
 const play = $('play');
 const loop = $('loop');
-let solver, samples, view, chart, timings;
+let solver, samples, view, chart, timings, bookshelfPoints;
 // Show the transfer on first load, then play the whole move unless scrubbed.
 let progress = 0.60, preview = true, playing = false, advance, frame;
+
+const presets = [$('preset'), $('studyPreset')].filter(Boolean);
+const activePreset = () => $('preset')?.value || 'default';
+const isConservative = () => activePreset() === 'conservative';
+const studyRoot = () => isConservative() ? 'results/m4-max/conservative' : 'results/m4-max';
+const studyLinks = [...document.querySelectorAll('.studies a')].map(el => ({
+  el,
+  study: el.getAttribute('href').split('/')[2],
+}));
 
 function paint() {
   const index = sampleIndex(samples, progress);
@@ -129,15 +138,62 @@ function run() {
       return;
     }
     const jerk = $('solver').value === 'TOPPRA3';
-    $('liveNote').textContent = jerk ?
+    const conservative = isConservative();
+    const presetNote = conservative ? ' Using conservative PlanOptions.' : '';
+    $('liveNote').textContent = (jerk ?
       'TOPPRA3 limits jerk to ±200 rad/s³. Traces sample the trajectory every 2 ms.' :
-      'TOPPRA leaves jerk unconstrained. Jerk is estimated from changes in acceleration at 2 ms intervals.';
-    showReplay(replay(solver, move, grids[$('grid').value], jerk));
+      'TOPPRA leaves jerk unconstrained. Jerk is estimated from changes in acceleration at 2 ms intervals.') + presetNote;
+    showReplay(replay(solver, move, grids[$('grid').value], jerk, conservative));
   } catch (error) {
     failed(error.message);
   }
 }
 $('move').onchange = $('solver').onchange = waypointSlider.oninput = run;
+
+function renderJerkComparison() {
+  if (!solver || !bookshelfPoints) return;
+  try {
+    const conservative = isConservative();
+    jerkComparison(bookshelf(solver, bookshelfPoints, false, conservative), bookshelf(solver, bookshelfPoints, true, conservative));
+  } catch (error) {
+    $('jerkPlot').textContent = 'Unable to run the scene comparison. ' + error.message;
+  }
+}
+
+function updateStudyLinks() {
+  const root = studyRoot();
+  for (const {el, study} of studyLinks) el.href = `${root}/${study}/report.png`;
+  const sceneCsv = $('sceneCsvLink');
+  if (sceneCsv) sceneCsv.href = `${root}/scene_retiming/summary.csv`;
+}
+
+let sceneLoadSeq = 0;
+function loadSceneSummary() {
+  const seq = ++sceneLoadSeq;
+  const root = studyRoot();
+  const conservative = isConservative();
+  summary(`${root}/scene_retiming/summary.csv`).then(rows => {
+    if (seq !== sceneLoadSeq) return;
+    const second = rows.filter(r => r.method === 'TOPPRA');
+    const medians = second.map(r => r.j_ratio);
+    const label = conservative ? ' (conservative preset)' : '';
+    $('sceneSummary').textContent = `At this sampling density${label}, TOPPRA’s median peak jerk ranged from ${Math.min(...medians).toFixed(1)}× to ${Math.max(...medians).toFixed(1)}× the limit across seven UR5 scene families.`;
+  }).catch(() => {
+    if (seq !== sceneLoadSeq) return;
+    $('sceneSummary').textContent = conservative ?
+      'Published scene retiming CSV for the conservative preset is not available yet. Run make bench-both PUBLISH=1 to generate it.' :
+      'Unable to load scene retiming summary.';
+  });
+}
+
+function setPreset(value) {
+  for (const select of presets) select.value = value;
+  updateStudyLinks();
+  loadSceneSummary();
+  renderJerkComparison();
+  if (!waypointMode()) run();
+}
+for (const select of presets) select.onchange = () => setPreset(select.value);
 
 function recorded() {
   if (timings) comparison(timings, grids[$('grid').value]);
@@ -161,6 +217,7 @@ function setGrid(value) {
   if (!waypointMode()) run();
 }
 for (const slider of sliders) slider.oninput = () => setGrid(slider.value);
+updateStudyLinks();
 setGrid($('grid').value);
 
 summary('ur5e/results/m4-max/scaling.csv').then(rows => {
@@ -168,11 +225,7 @@ summary('ur5e/results/m4-max/scaling.csv').then(rows => {
   recorded();
 }).catch(error => { $('bars').textContent = error.message; });
 
-summary('results/m4-max/scene_retiming/summary.csv').then(rows => {
-  const second = rows.filter(r => r.method === 'TOPPRA');
-  const medians = second.map(r => r.j_ratio);
-  $('sceneSummary').textContent = `At this sampling density, TOPPRA’s median peak jerk ranged from ${Math.min(...medians).toFixed(1)}× to ${Math.max(...medians).toFixed(1)}× the limit across seven UR5 scene families.`;
-}).catch(error => { $('sceneSummary').textContent = error.message; });
+loadSceneSummary();
 
 import('./scene.js').then(module => module.createView($('arm'))).then(scene => {
   view = scene;
@@ -191,8 +244,8 @@ import('./scene.js').then(module => module.createView($('arm'))).then(scene => {
 try {
   solver = await createVegam();
   run();
-  const points = await fetch('web/bookshelf-small-16.json').then(r => r.json());
-  jerkComparison(bookshelf(solver, points, false), bookshelf(solver, points, true));
+  bookshelfPoints = await fetch('web/bookshelf-small-16.json').then(r => r.json());
+  renderJerkComparison();
 } catch (error) {
   if (!solver) $('status').textContent = 'WebAssembly unavailable';
   $('jerkPlot').textContent = 'Unable to run the scene comparison. ' + error.message;

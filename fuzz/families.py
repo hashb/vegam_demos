@@ -58,9 +58,40 @@ def _make_piecewise_scale(knots_s: list[float], knots_v: list[float]) -> Callabl
     return _scale
 
 
+_USE_CONSERVATIVE: bool = False
+
+
+def set_conservative_options(enabled: bool) -> None:
+    """Select conservative_plan_options() (True) or default_plan_options() (False)."""
+    global _USE_CONSERVATIVE
+    _USE_CONSERVATIVE = bool(enabled)
+
+
+def use_conservative_options() -> bool:
+    return _USE_CONSERVATIVE
+
+
+def _make_plan_options(**kwargs: Any) -> Any:
+    if _USE_CONSERVATIVE:
+        fn = getattr(vegam, "conservative_plan_options", None)
+        if fn is None:
+            raise RuntimeError(
+                "Installed vegam package does not provide conservative_plan_options(). "
+                "Install vegam from a checkout with PR #26+."
+            )
+        return fn(**kwargs)
+    return vegam.default_plan_options(**kwargs)
+
+
+def _plan_with_preset(path: Any, limits: list[Any], **kwargs: Any) -> Any:
+    if "options" not in kwargs:
+        kwargs = {"options": _make_plan_options(), **kwargs}
+    return vegam.plan(path, limits, **kwargs)
+
+
 def _plan_timed(path: Any, limits: list[Any], **kwargs: Any) -> tuple[Any, float]:
     t0 = time.perf_counter_ns()
-    res = vegam.plan(path, limits, **kwargs)
+    res = _plan_with_preset(path, limits, **kwargs)
     ms = (time.perf_counter_ns() - t0) / 1e6
     return res, ms
 
@@ -123,6 +154,7 @@ def _base_specimen(
             "duration": float(spec.target_duration) if spec.target_duration else 0.0,
             "cycle_time": float(spec.cycle_time) if spec.cycle_time else 0.0,
             "enforcement": True,
+            "conservative": bool(_USE_CONSERVATIVE),
         },
     }
     if report.get("subkind"):
@@ -702,7 +734,7 @@ def _gen_scaling_and_stiff_ratios(seed: int) -> tuple[dict[str, Any], dict[str, 
             constraint.JointAcceleration(amax / (k_check ** 2)),
             constraint.JointJerk(jmax / (k_check ** 3)),
         ]
-        r_base = vegam.plan(path, base_lims, algorithm=algo)
+        r_base = _plan_with_preset(path, base_lims, algorithm=algo)
         if r_base.ok and r_base.trajectory is not None and r_base.trajectory.duration > 0:
             expected_T = float(r_base.trajectory.duration) / k_check
             rel_err = abs(report["duration_s"] - expected_T) / expected_T
@@ -757,7 +789,7 @@ def _gen_boundary_acceleration_vibration(seed: int) -> tuple[dict[str, Any], dic
     amax = rng.uniform(3.0, 12.0, dof)
     jmax = rng.uniform(20.0, 120.0, dof)
     lims = [constraint.JointVelocity(vmax), constraint.JointAcceleration(amax), constraint.JointJerk(jmax)]
-    opts = vegam.default_plan_options(algorithm="toppra3")
+    opts = _make_plan_options(algorithm="toppra3")
     t3 = opts.toppra3
     t3.zero_end_acceleration = True
     opts.toppra3 = t3
@@ -1023,7 +1055,7 @@ def _gen_target_duration_sd(seed: int) -> tuple[dict[str, Any], dict[str, Any]]:
     if jmax is not None:
         lims.append(constraint.JointJerk(jmax))
 
-    r_min = vegam.plan(path, lims, algorithm=algo)
+    r_min = _plan_with_preset(path, lims, algorithm=algo)
     if not r_min.ok or r_min.trajectory is None or r_min.trajectory.duration <= 1e-4:
         spec = CaseSpec(
             family="target_duration_sd", seed=seed, algorithm=algo, dof=dof, n_waypoints=n_wp,
@@ -1216,7 +1248,7 @@ def _gen_monotonicity_and_invariance(seed: int) -> tuple[dict[str, Any], dict[st
             tight = [constraint.JointVelocity(0.5 * vmax), constraint.JointAcceleration(0.5 * amax)]
             if jmax is not None:
                 tight.append(constraint.JointJerk(0.5 * jmax))
-            r2 = vegam.plan(path, tight, algorithm=algo)
+            r2 = _plan_with_preset(path, tight, algorithm=algo)
             note = "limit-halving monotonicity"
             if not r2.ok or r2.trajectory is None:
                 report["outcome"] = "SOLVER_FAIL"
@@ -1234,7 +1266,7 @@ def _gen_monotonicity_and_invariance(seed: int) -> tuple[dict[str, Any], dict[st
             if len(s_scaled) != len(wps) or np.any(np.diff(s_scaled) <= 0):
                 s_scaled = np.linspace(0.0, alpha, len(wps))
             path2 = vegam.SplineInterpolator(wps, s_scaled, bc_type="clamped")
-            r2 = vegam.plan(path2, lims_base, algorithm=algo)
+            r2 = _plan_with_preset(path2, lims_base, algorithm=algo)
             note = f"s-reparam alpha={alpha:.3g}"
             if not r2.ok or r2.trajectory is None:
                 report["outcome"] = "SOLVER_FAIL"
@@ -1248,13 +1280,13 @@ def _gen_monotonicity_and_invariance(seed: int) -> tuple[dict[str, Any], dict[st
             # ConstAccel vs QuinticSpline consistency on 2nd-order TOPPRA (toppra#230)
             lims2 = lims_base[:2]
             if algo == "toppra3":
-                r_base2 = vegam.plan(path, lims2, algorithm="toppra")
+                r_base2 = _plan_with_preset(path, lims2, algorithm="toppra")
                 t_ref = float(r_base2.trajectory.duration) if (r_base2.ok and r_base2.trajectory is not None) else t_base
                 q_c = r_base2.trajectory.eval(np.array([0.0, t_ref])) if (r_base2.ok and r_base2.trajectory is not None) else res_base.trajectory.eval(np.array([0.0, t_base]))
             else:
                 t_ref = t_base
                 q_c = res_base.trajectory.eval(np.array([0.0, t_base]))
-            r2 = vegam.plan(path, lims2, algorithm="toppra", parameterizer="QuinticSpline")
+            r2 = _plan_with_preset(path, lims2, algorithm="toppra", parameterizer="QuinticSpline")
             note = "ConstAccel vs QuinticSpline"
             if not r2.ok or r2.trajectory is None:
                 report["outcome"] = "SOLVER_FAIL"
