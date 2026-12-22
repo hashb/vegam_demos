@@ -147,7 +147,13 @@ def plot(study, rows, target):
             color=MUTED,
             size=11,
         )
-        note = "The 40-waypoint paths use a smaller amplitude. Line deviation runs stop at 20 waypoints."
+        if "300" in cases:
+            note = (
+                "The 40- and 300-waypoint paths use smaller amplitudes and the 300-waypoint set tests fewer tolerances "
+                "and repeats. Line deviation runs stop at 20 waypoints."
+            )
+        else:
+            note = "The 40-waypoint paths use smaller amplitudes. Line deviation runs stop at 20 waypoints."
     else:
         figure.legend(
             *axes[0, 0].get_legend_handles_labels(),

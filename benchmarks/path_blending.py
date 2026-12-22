@@ -1,5 +1,6 @@
 """How waypoint tolerances affect motion duration and compute cost."""
 
+from argparse import Namespace
 from functools import partial
 
 import numpy as np
@@ -8,8 +9,9 @@ from study import check_limits, measure
 
 DOF = 6
 VLIM, ALIM, JLIM = 2.0, 8.0, 80.0
-SETS = [(4, 1.5), (8, 1.5), (20, 1.5), (40, 0.3)]  # waypoints, amplitude
+SETS = [(4, 1.5), (8, 1.5), (20, 1.5), (40, 0.3), (300, 0.15)]  # waypoints, amplitude
 TOLERANCES = [1e-4, 1e-3, 0.01, 0.05, 0.2, np.inf]
+LONG_TOLERANCES = [0.01, 0.05]
 DEVIATIONS = [0.05, 0.2]
 
 
@@ -65,12 +67,20 @@ def run(args):
     limits = [np.full(DOF, bound) for bound in (VLIM, ALIM, JLIM)]
     check = partial(check_limits, limits=limits, count=args.samples)
     for count, amplitude in SETS:
+        is_long = count >= 300
+        tolerances = LONG_TOLERANCES if is_long else TOLERANCES
+        n_paths = min(args.paths, 2) if is_long else args.paths
+        run_args = (
+            Namespace(**{**vars(args), "reps": min(args.reps, 1), "warmups": min(args.warmups, 1)})
+            if is_long
+            else args
+        )
         variants = [("Stop at each", "stop", 0)]
-        variants.extend((f"Blend {v:g}" if np.isfinite(v) else "Unbounded blend", "blend", v) for v in TOLERANCES)
+        variants.extend((f"Blend {v:g}" if np.isfinite(v) else "Unbounded blend", "blend", v) for v in tolerances)
         if count < 40:
             variants.extend((f"Deviation {v:g}", "line", v) for v in DEVIATIONS)
         variants.append(("Cubic spline", "spline", 0))
-        for key in range(args.paths):
+        for key in range(n_paths):
             wp = rng.uniform(-amplitude, amplitude, (count, DOF))
             for method, kind, value in variants:
-                yield from measure(args, str(count), method, key, partial(prepare, wp, kind, value, limits), check)
+                yield from measure(run_args, str(count), method, key, partial(prepare, wp, kind, value, limits), check)
