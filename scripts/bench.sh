@@ -148,7 +148,7 @@ if [[ "$mode" != ur5e ]]; then
   resources="$work/src/$vamp_rev/resources"
   if [[ ! -s "$resources/ur5/problems.json" ]]; then
     mkdir -p "$resources/ur5"
-    fetch_resource problem_tar_to_pkl_json.py 5cc080ab27f8f96216f982dc43edc2c2f23c389
+    fetch_resource problem_tar_to_pkl_json.py 5cc080ab27f8f96216f982dc643edc2c2f23c389
     fetch_resource ur5/problems.tar.bz2 2d2600d8cf31da0f97b4d58cefec571492289846
     python "$resources/problem_tar_to_pkl_json.py" --robot ur5
   fi
@@ -165,8 +165,12 @@ ur5e_args=()
 if [[ "$is_quick" == 1 ]]; then
   ur5e_args=(--warmups 0 --reps 1 --grid-points 41 81)
 fi
+ur5e_results="$results/ur5e"
+if [[ "$publish" == 1 && "$is_quick" == 0 ]]; then
+  ur5e_results="$PWD/benchmarks/ur5e/results/m4-max"
+fi
 python benchmarks/ur5e/run.py --stock "$work/stock" --optimized "$work/patched" \
-  --directory "$results/ur5e" "${ur5e_args[@]}"
+  --directory "$ur5e_results" "${ur5e_args[@]}"
 
 if [[ "$mode" != ur5e ]]; then
   if [[ "$preset" == both ]]; then

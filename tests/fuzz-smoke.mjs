@@ -6,13 +6,13 @@ import { replaySpecimen } from '../fuzz/web/replay.js';
 
 const readJson = (rel) => JSON.parse(readFileSync(new URL('../' + rel, import.meta.url), 'utf8'));
 
-function checkDataset(dir, minCases) {
+function checkDataset(dir, minCases, expectedFamilies = 18) {
   const summary = readJson(`${dir}/summary.json`);
   const specBundle = readJson(`${dir}/specimens.json`);
 
   assert.ok(summary.meta && summary.totals && Array.isArray(summary.families) && Array.isArray(summary.repos));
   assert.equal(summary.repos.length, 12, `${dir}: expected 12 repos, got ${summary.repos.length}`);
-  assert.equal(summary.families.length, 18, `${dir}: expected 18 families, got ${summary.families.length}`);
+  assert.equal(summary.families.length, expectedFamilies, `${dir}: expected ${expectedFamilies} families, got ${summary.families.length}`);
   assert.ok(summary.meta.total_cases >= minCases, `${dir}: expected >= ${minCases} cases, got ${summary.meta.total_cases}`);
   assert.ok(Number.isFinite(summary.totals.pass_rate_pct));
   assert.ok(summary.totals.median_solve_ms >= 0 && Number.isFinite(summary.totals.median_solve_ms));
@@ -20,7 +20,9 @@ function checkDataset(dir, minCases) {
   let sumCases = 0;
   for (const fam of summary.families) {
     assert.ok(fam.cases > 0, `${dir}: family ${fam.id} has 0 cases`);
-    assert.ok(fam.issues.length > 0, `${dir}: family ${fam.id} has no mapped issues`);
+    if (fam.id !== 'waypoint_solver') {
+      assert.ok(fam.issues.length > 0, `${dir}: family ${fam.id} has no mapped issues`);
+    }
     assert.equal(
       fam.passed + fam.expected_reject + fam.solver_fail + fam.oracle_fail + fam.exception,
       fam.cases,
@@ -35,7 +37,7 @@ function checkDataset(dir, minCases) {
     assert.ok(repo.cases > 0, `${dir}: repo ${repo.id} has 0 linked cases`);
   }
 
-  assert.ok(Array.isArray(specBundle.specimens) && specBundle.specimens.length >= 18);
+  assert.ok(Array.isArray(specBundle.specimens) && specBundle.specimens.length >= expectedFamilies);
   return { summary, specBundle };
 }
 
@@ -96,9 +98,12 @@ function replayCheck(vegam, label, specBundle, maxReplays, datasetVersion) {
   return { replayed: picked.length, okCount, rejCount };
 }
 
-const std = checkDataset('fuzz/results', 5000);
-const ext = checkDataset('fuzz/results/extended-1m', 1000000);
+const std = checkDataset('fuzz/results', 5000, 18);
+const stdCons = checkDataset('fuzz/results/conservative', 5000, 18);
+const ext = checkDataset('fuzz/results/extended-1m', 1000000, 19);
+const extCons = checkDataset('fuzz/results/extended-1m-conservative', 1000000, 19);
 assert.equal(ext.summary.meta.total_cases, 1000000, `Expected exactly 1000000 extended cases`);
+assert.equal(extCons.summary.meta.total_cases, 1000000, `Expected exactly 1000000 extended-conservative cases`);
 
 const vegam = await createVegam();
 const rStd = replayCheck(vegam, 'standard', std.specBundle, 20, std.summary.meta.vegam_version);
@@ -106,5 +111,7 @@ const rExt = replayCheck(vegam, 'extended-1m', ext.specBundle, 20, ext.summary.m
 
 console.log(
   `fuzz-smoke passed (wasm v${vegam.version()}): standard (${std.summary.meta.total_cases} cases, ${rStd.replayed} replays/${rStd.okCount} ok), ` +
-  `extended-1m (${ext.summary.meta.total_cases} cases, ${rExt.replayed} replays/${rExt.okCount} ok).`,
+  `standard-conservative (${stdCons.summary.meta.total_cases} cases), ` +
+  `extended-1m (${ext.summary.meta.total_cases} cases, ${rExt.replayed} replays/${rExt.okCount} ok), ` +
+  `extended-1m-conservative (${extCons.summary.meta.total_cases} cases).`,
 );

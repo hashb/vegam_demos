@@ -87,12 +87,17 @@ def test_path_blending_caption_conditional_on_300(monkeypatch, tmp_path):
     with (folder / "summary.csv").open(newline="") as f:
         rows = list(csv.DictReader(f))
 
-    plot("path_blending", rows, tmp_path / "without_300.png")
+    rows_without_300 = [r for r in rows if int(r["case"]) < 300]
+    plot("path_blending", rows_without_300, tmp_path / "without_300.png")
     joined = "\n".join(captured["texts"])
     assert "40-waypoint" in joined
     assert "300-waypoint" not in joined
 
-    rows_with_300 = rows + [{**r, "case": "300"} for r in rows if r["case"] == "40"]
+    rows_with_300 = (
+        rows
+        if any(int(r["case"]) >= 300 for r in rows)
+        else rows_without_300 + [{**r, "case": "300"} for r in rows_without_300 if r["case"] == "40"]
+    )
     plot("path_blending", rows_with_300, tmp_path / "with_300.png")
     joined_300 = "\n".join(captured["texts"])
     assert "300-waypoint" in joined_300
