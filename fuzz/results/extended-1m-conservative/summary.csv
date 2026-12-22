@@ -1,0 +1,20 @@
+id,name,cases,passed,expected_reject,solver_fail,oracle_fail,exception,pass_rate_pct,p50_ms,p95_ms,max_ms,worst_v_ratio,worst_a_ratio,worst_j_ratio,worst_aux_ratio,slow_count,worst_time_scaling,wasm_replayable
+hairpin_reversals,Hairpin reversals,70000,70000,0,0,0,0,100,2.8887,11.971,107.08,1.0001,1.00011,1.0001,,0,,True
+micro_motions,Micro motions,75000,75000,0,0,0,0,100,1.9538,7.9995,136.06,0.0841936,1.0001,1.00011,,0,,True
+stationary_and_duplicates,Stationary & duplicates,75000,75000,0,0,0,0,100,1.8669,6.9135,82.14,1.0001,1.00011,1.00011,,0,,True
+singularity_jumps,Singularity IK jumps,30000,30000,0,0,0,0,100,23.454,84.12,583.78,1.0001,1.00011,1.0001,,0,,True
+dense_smooth_knots,Dense smooth knots,20000,20000,0,0,0,0,100,4.9755,24.28,352.34,1.00022,1.0001,1.0001,,0,,True
+limit_overshoot_enforcement,Limit overshoot,85000,85000,0,0,0,0,100,2.304,9.8169,142.1,1.00011,1.00011,1.0001,,17,5.35038,True
+scaling_and_stiff_ratios,Scaling & stiff ratios,75000,75000,0,0,0,0,100,3.2937,8.6515,71.556,1.0001,1.00011,1.00011,,0,,True
+boundary_acceleration_vibration,Boundary acceleration,75000,75000,0,0,0,0,100,3.4633,8.0081,58.667,1.0001,1.00011,1.00011,,0,,True
+franka_1khz_cycle_quantize,FR3 1 kHz quantization,70000,70000,0,0,0,0,100,5.3732,14.261,138.88,1.0001,1.0001,1.00007,,0,,True
+path_varying_limits,Path-varying limits,70000,69848,0,0,152,0,99.7829,13.888,39.038,316.67,1.00885,1.02173,1.08144,,0,,True
+cartesian_tool_and_redundant,Cartesian tool & 7-DOF,25000,25000,0,0,0,0,100,21.859,61.696,310.12,1.0001,1.00011,1.0001,1.00015,0,,False
+dynamic_torque_and_rate,Torque & torque rate,30000,30000,0,0,0,0,100,5.4874,12.909,135,1.0001,,,1.0001,0,,False
+target_duration_sd,Target duration (SD),75000,56250,18750,0,0,0,100,3.7647,10.383,153.6,0.869543,0.756072,0.657033,,0,,True
+bimanual_and_action_chunks,Bimanual & action chunks,5000,5000,0,0,0,0,100,67.883,705.25,6116.6,1.00009,1.0001,1.0001,,742,2.43637,True
+position_bounded_blending,Position-bounded blending,30000,30000,0,0,0,0,100,10.591,32.266,14376,1.0001,1.00011,1.00011,,0,,False
+monotonicity_and_invariance,Metamorphic invariance,60000,60000,0,0,0,0,100,4.5005,10.493,84.747,1.0001,1.00011,1.00011,,0,,True
+adversarial_invalid_inputs,Adversarial invalid inputs,60000,0,60000,0,0,0,100,0.080545,2.3999,18.872,,,,,0,,False
+toppra_vs_toppra3_parity,TOPPRA vs TOPPRA3,60000,60000,0,0,0,0,100,5.9685,15.965,97.746,1.0001,1.00011,1.0001,,0,,True
+waypoint_solver,WaypointSolver,10000,10000,0,0,0,0,100,7.1033,19.01,146.39,1,1,1,,0,,False
