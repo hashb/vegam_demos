@@ -37,6 +37,8 @@ class CaseSpec:
     cycle_time: float = 0.0
     expect_reject: bool = False
     expect_status: str | None = None
+    expect_exc_type: str | None = None
+    expect_msg_substr: str | None = None
     expected_zero_end_accel: bool = False
     n_samples: int = 1001
     limit_tol: float = 5e-3
@@ -142,25 +144,51 @@ def verify_rejection(
         "aux_ratio": None,
         "end_accel_ratio": None,
         "time_scaling": None,
+        "slow_trajectory": False,
         "stationary": False,
         "failed_checks": [],
     }
     if raised is not None:
+        exc_name = type(raised).__name__
         if isinstance(raised, (ValueError, TypeError, RuntimeError)):
             msg = str(raised).strip()
-            if msg:
-                base.update(outcome="EXPECTED_REJECT", status=type(raised).__name__, message=msg[:240])
+            if not msg:
+                base.update(
+                    outcome="ORACLE_FAIL",
+                    status=exc_name,
+                    message="Rejected with empty exception message",
+                    failed_checks=["rejection_message"],
+                )
                 return base
-            base.update(
-                outcome="ORACLE_FAIL",
-                status=type(raised).__name__,
-                message="Rejected with empty exception message",
-                failed_checks=["rejection_message"],
-            )
+            if spec.expect_status and not spec.expect_exc_type:
+                base.update(
+                    outcome="ORACLE_FAIL",
+                    status=exc_name,
+                    message=f"Expected status {spec.expect_status}, got exception {exc_name}: {msg[:180]}",
+                    failed_checks=["unexpected_reject_exception"],
+                )
+                return base
+            if spec.expect_exc_type and exc_name != spec.expect_exc_type:
+                base.update(
+                    outcome="ORACLE_FAIL",
+                    status=exc_name,
+                    message=f"Expected exception {spec.expect_exc_type}, got {exc_name}: {msg[:180]}",
+                    failed_checks=["wrong_reject_exception"],
+                )
+                return base
+            if spec.expect_msg_substr and spec.expect_msg_substr.lower() not in msg.lower():
+                base.update(
+                    outcome="ORACLE_FAIL",
+                    status=exc_name,
+                    message=f"Expected message containing {spec.expect_msg_substr!r}, got: {msg[:180]}",
+                    failed_checks=["wrong_reject_message"],
+                )
+                return base
+            base.update(outcome="EXPECTED_REJECT", status=exc_name, message=msg[:240])
             return base
         base.update(
             outcome="EXCEPTION",
-            status=type(raised).__name__,
+            status=exc_name,
             message=str(raised)[:240],
             failed_checks=["unexpected_exception"],
         )
@@ -185,7 +213,15 @@ def verify_rejection(
         base.update(
             outcome="ORACLE_FAIL",
             failed_checks=["expected_reject_but_ok"],
-            message=f"Expected rejection ({spec.expect_status or 'non-OK'}), got OK",
+            message=f"Expected rejection ({spec.expect_status or spec.expect_exc_type or 'non-OK'}), got OK",
+        )
+        return base
+
+    if spec.expect_exc_type and not spec.expect_status:
+        base.update(
+            outcome="ORACLE_FAIL",
+            failed_checks=["expected_exception_got_result"],
+            message=f"Expected exception {spec.expect_exc_type}, got {status_name}: {msg[:180]}",
         )
         return base
 
@@ -202,6 +238,14 @@ def verify_rejection(
             outcome="ORACLE_FAIL",
             failed_checks=["empty_reject_message"],
             message=f"Rejected with {status_name} but empty message",
+        )
+        return base
+
+    if spec.expect_msg_substr and spec.expect_msg_substr.lower() not in msg.lower():
+        base.update(
+            outcome="ORACLE_FAIL",
+            failed_checks=["wrong_reject_message"],
+            message=f"Expected message containing {spec.expect_msg_substr!r}, got: {msg[:180]}",
         )
         return base
 
@@ -252,6 +296,7 @@ def verify_plan_result(
     data = result.data
     status_name = result.status.name
     n_grid = int(len(data.gridpoints)) if data.gridpoints is not None else 0
+    ts_val = _safe_float(data.time_scaling, 1.0)
     report: dict[str, Any] = {
         "family": spec.family,
         "seed": spec.seed,
@@ -269,7 +314,8 @@ def verify_plan_result(
         "fd_j_ratio": None,
         "aux_ratio": None,
         "end_accel_ratio": None,
-        "time_scaling": _safe_float(data.time_scaling, 1.0),
+        "time_scaling": ts_val,
+        "slow_trajectory": bool(result.ok and ts_val is not None and ts_val > 1.05),
         "stationary": bool(data.stationary),
         "status": status_name,
         "message": (data.message or "")[:240],

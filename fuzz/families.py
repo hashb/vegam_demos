@@ -1128,9 +1128,22 @@ def _gen_adversarial_invalid_inputs(seed: int) -> tuple[dict[str, Any], dict[str
     wps = rng.uniform(-1.0, 1.0, (4, dof))
     if np.linalg.norm(wps[1] - wps[0]) < 0.05:
         wps[1, 0] += 0.5
+    expect_table: list[tuple[str | None, str | None, str]] = [
+        (None, "ValueError", "non-negative"),
+        (None, "ValueError", "lower"),
+        (None, "ValueError", "non-negative"),
+        (None, "ValueError", "finite"),
+        ("ERR_FAIL_CONTROLLABLE", None, "zero limit"),
+        ("ERR_INVALID_INPUT", None, "dof mismatch"),
+        ("ERR_INVALID_INPUT", None, "discontinuous"),
+        ("ERR_INVALID_INPUT", None, "strictly increasing"),
+        ("ERR_INVALID_INPUT", None, "target duration"),
+        ("ERR_INVALID_INPUT", None, "cycle time"),
+    ]
+    exp_status, exp_exc, exp_msg = expect_table[mode]
     spec = CaseSpec(
         family="adversarial_invalid_inputs", seed=seed, algorithm="auto", dof=dof, n_waypoints=4,
-        expect_reject=True,
+        expect_reject=True, expect_status=exp_status, expect_exc_type=exp_exc, expect_msg_substr=exp_msg,
     )
     notes = [
         "negative velocity limit",

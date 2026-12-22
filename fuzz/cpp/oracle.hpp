@@ -72,6 +72,8 @@ struct CaseSpec {
   double cycle_time = 0.0;
   bool expect_reject = false;
   std::string expect_status;
+  std::string expect_exc_type;
+  std::string expect_msg_substr;
   bool expected_zero_end_accel = false;
   bool check_jerk = false;
   bool check_path_adherence = false;
@@ -107,6 +109,7 @@ struct CaseReport {
   double aux_ratio = std::numeric_limits<double>::quiet_NaN();
   double end_accel_ratio = std::numeric_limits<double>::quiet_NaN();
   double time_scaling = 1.0;
+  bool slow_trajectory = false;
   bool stationary = false;
 };
 
@@ -233,6 +236,24 @@ inline NativeTrace downsampleTrace(const vegam::Vector& ts,
   return tr;
 }
 
+inline bool containsIcase(const std::string& haystack, const std::string& needle) {
+  if (needle.empty()) return true;
+  if (needle.size() > haystack.size()) return false;
+  auto lower = [](unsigned char c) { return (c >= 'A' && c <= 'Z') ? static_cast<unsigned char>(c + 32) : c; };
+  for (std::size_t i = 0; i + needle.size() <= haystack.size(); ++i) {
+    bool match = true;
+    for (std::size_t j = 0; j < needle.size(); ++j) {
+      if (lower(static_cast<unsigned char>(haystack[i + j])) !=
+          lower(static_cast<unsigned char>(needle[j]))) {
+        match = false;
+        break;
+      }
+    }
+    if (match) return true;
+  }
+  return false;
+}
+
 inline CaseReport verifyRejection(const CaseSpec& spec,
                                   const std::string* exc_type,
                                   const std::string* exc_msg,
@@ -249,13 +270,31 @@ inline CaseReport verifyRejection(const CaseSpec& spec,
   if (exc_type != nullptr) {
     r.status = *exc_type;
     r.message = exc_msg ? exc_msg->substr(0, 220) : "";
-    if (!r.message.empty()) {
-      r.outcome = Outcome::EXPECTED_REJECT;
-    } else {
+    if (r.message.empty()) {
       r.outcome = Outcome::ORACLE_FAIL;
       r.failed_checks.push_back("rejection_message");
       r.message = "Rejected with empty exception message";
+      return r;
     }
+    if (!spec.expect_status.empty() && spec.expect_exc_type.empty()) {
+      r.outcome = Outcome::ORACLE_FAIL;
+      r.failed_checks.push_back("unexpected_reject_exception");
+      r.message = "Expected status " + spec.expect_status + ", got exception " + *exc_type + ": " + r.message;
+      return r;
+    }
+    if (!spec.expect_exc_type.empty() && *exc_type != spec.expect_exc_type) {
+      r.outcome = Outcome::ORACLE_FAIL;
+      r.failed_checks.push_back("wrong_reject_exception");
+      r.message = "Expected exception " + spec.expect_exc_type + ", got " + *exc_type + ": " + r.message;
+      return r;
+    }
+    if (!spec.expect_msg_substr.empty() && !containsIcase(r.message, spec.expect_msg_substr)) {
+      r.outcome = Outcome::ORACLE_FAIL;
+      r.failed_checks.push_back("wrong_reject_message");
+      r.message = "Expected message containing '" + spec.expect_msg_substr + "', got: " + r.message;
+      return r;
+    }
+    r.outcome = Outcome::EXPECTED_REJECT;
     return r;
   }
 
@@ -277,6 +316,12 @@ inline CaseReport verifyRejection(const CaseSpec& spec,
     r.message = "Expected rejection, got OK";
     return r;
   }
+  if (!spec.expect_exc_type.empty() && spec.expect_status.empty()) {
+    r.outcome = Outcome::ORACLE_FAIL;
+    r.failed_checks.push_back("expected_exception_got_result");
+    r.message = "Expected exception " + spec.expect_exc_type + ", got " + r.status + ": " + r.message;
+    return r;
+  }
   if (!spec.expect_status.empty() && r.status != spec.expect_status) {
     r.outcome = Outcome::ORACLE_FAIL;
     r.failed_checks.push_back("wrong_reject_status");
@@ -287,6 +332,12 @@ inline CaseReport verifyRejection(const CaseSpec& spec,
     r.outcome = Outcome::ORACLE_FAIL;
     r.failed_checks.push_back("empty_reject_message");
     r.message = "Rejected with empty message";
+    return r;
+  }
+  if (!spec.expect_msg_substr.empty() && !containsIcase(r.message, spec.expect_msg_substr)) {
+    r.outcome = Outcome::ORACLE_FAIL;
+    r.failed_checks.push_back("wrong_reject_message");
+    r.message = "Expected message containing '" + spec.expect_msg_substr + "', got: " + r.message;
     return r;
   }
   r.outcome = Outcome::EXPECTED_REJECT;
@@ -312,6 +363,7 @@ inline CaseReport verifyPlanResult(const vegam::GeometricPathPtr& path,
   r.n_gridpoints = static_cast<int>(result.data.gridpoints.size());
   r.solve_ms = solve_ms;
   r.time_scaling = std::isfinite(result.data.time_scaling) ? result.data.time_scaling : 1.0;
+  r.slow_trajectory = (result.ok() && std::isfinite(r.time_scaling) && r.time_scaling > 1.05);
   r.stationary = result.data.stationary;
   r.status = vegam::toString(result.status());
   r.message = result.data.message.substr(0, 220);

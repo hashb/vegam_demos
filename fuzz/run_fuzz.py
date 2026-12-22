@@ -261,6 +261,9 @@ def run(args: argparse.Namespace) -> int:
     all_a: list[float] = []
     all_j: list[float] = []
     all_fda: list[float] = []
+    all_slow_count = 0
+    all_worst_ts = 0.0
+    all_worst_slow_seed: int | None = None
 
     for r in reports:
         by_family[r["family"]].append(r)
@@ -276,6 +279,12 @@ def run(args: argparse.Namespace) -> int:
             all_j.append(float(r["j_ratio"]))
         if r.get("fd_a_ratio") is not None:
             all_fda.append(float(r["fd_a_ratio"]))
+        if r.get("slow_trajectory"):
+            all_slow_count += 1
+            tsv = float(r.get("time_scaling") or 0.0)
+            if tsv > all_worst_ts:
+                all_worst_ts = tsv
+                all_worst_slow_seed = int(r["seed"])
 
     family_summaries: list[dict[str, Any]] = []
     for fam in selected_fams:
@@ -287,6 +296,8 @@ def run(args: argparse.Namespace) -> int:
         a_vals = [float(r["a_ratio"]) for r in rows if r.get("a_ratio") is not None]
         j_vals = [float(r["j_ratio"]) for r in rows if r.get("j_ratio") is not None]
         aux_vals = [float(r["aux_ratio"]) for r in rows if r.get("aux_ratio") is not None]
+        slow_rows = [r for r in rows if r.get("slow_trajectory")]
+        worst_slow_row = max(slow_rows, key=lambda r: float(r.get("time_scaling") or 0.0), default=None)
         reasons: Counter[str] = Counter()
         for r in rows:
             if r["outcome"] in ("SOLVER_FAIL", "ORACLE_FAIL", "EXCEPTION"):
@@ -323,6 +334,9 @@ def run(args: argparse.Namespace) -> int:
             "worst_a_ratio": _safe_max(a_vals),
             "worst_j_ratio": _safe_max(j_vals),
             "worst_aux_ratio": _safe_max(aux_vals),
+            "slow_count": len(slow_rows),
+            "worst_time_scaling": round(float(worst_slow_row["time_scaling"]), 5) if worst_slow_row else None,
+            "worst_slow_seed": int(worst_slow_row["seed"]) if worst_slow_row else None,
             "top_failure_reasons": [{"reason": k, "count": v} for k, v in reasons.most_common(5)],
         })
 
@@ -451,6 +465,9 @@ def run(args: argparse.Namespace) -> int:
             "worst_a_ratio": _safe_max(all_a),
             "worst_j_ratio": _safe_max(all_j),
             "worst_fd_a_ratio": _safe_max(all_fda),
+            "slow_count": all_slow_count,
+            "worst_time_scaling": round(all_worst_ts, 5) if all_slow_count else None,
+            "worst_slow_seed": all_worst_slow_seed,
         },
         "status_counts": dict(status_counts.most_common()),
         "families": family_summaries,
@@ -470,7 +487,8 @@ def run(args: argparse.Namespace) -> int:
         "id", "name", "cases", "passed", "expected_reject",
         "solver_fail", "oracle_fail", "exception", "pass_rate_pct",
         "p50_ms", "p95_ms", "max_ms", "worst_v_ratio", "worst_a_ratio",
-        "worst_j_ratio", "worst_aux_ratio", "wasm_replayable",
+        "worst_j_ratio", "worst_aux_ratio", "slow_count", "worst_time_scaling",
+        "wasm_replayable",
     ]
     with (out_dir / "summary.csv").open("w", newline="", encoding="utf-8") as cf:
         w = csv.DictWriter(cf, fieldnames=csv_fields)
@@ -479,9 +497,12 @@ def run(args: argparse.Namespace) -> int:
             w.writerow({k: fs.get(k) for k in csv_fields})
 
     # Print summary table
-    print("\n" + "=" * 108)
-    print(f"{'Family':<32} {'N':>5} {'Pass%':>7} {'SF':>4} {'OF':>4} {'EX':>3} {'p50ms':>7} {'p95ms':>7} {'maxV':>7} {'maxA':>7} {'maxJ':>7}")
-    print("-" * 108)
+    print("\n" + "=" * 124)
+    print(
+        f"{'Family':<32} {'N':>5} {'Pass%':>7} {'SF':>4} {'OF':>4} {'EX':>3} "
+        f"{'p50ms':>7} {'p95ms':>7} {'maxV':>7} {'maxA':>7} {'maxJ':>7} {'Slow':>5} {'maxTS':>7}"
+    )
+    print("-" * 124)
     for fs in family_summaries:
         def _f(v: float | None, fmt: str = "{:.3f}") -> str:
             return fmt.format(v) if v is not None else "—"
@@ -489,16 +510,25 @@ def run(args: argparse.Namespace) -> int:
             f"{fs['id']:<32} {fs['cases']:>5} {fs['pass_rate_pct']:>6.2f}% "
             f"{fs['solver_fail']:>4} {fs['oracle_fail']:>4} {fs['exception']:>3} "
             f"{_f(fs['p50_ms'], '{:.2f}'):>7} {_f(fs['p95_ms'], '{:.2f}'):>7} "
-            f"{_f(fs['worst_v_ratio']):>7} {_f(fs['worst_a_ratio']):>7} {_f(fs['worst_j_ratio']):>7}"
+            f"{_f(fs['worst_v_ratio']):>7} {_f(fs['worst_a_ratio']):>7} {_f(fs['worst_j_ratio']):>7} "
+            f"{fs['slow_count']:>5} {_f(fs['worst_time_scaling']):>7}"
         )
-    print("-" * 108)
+    print("-" * 124)
     t = summary["totals"]
     print(
         f"{'TOTAL':<32} {total_cases:>5} {t['pass_rate_pct']:>6.2f}% "
         f"{t['solver_fail']:>4} {t['oracle_fail']:>4} {t['exception']:>3} "
         f"{t['median_solve_ms'] or 0:>7.2f} {t['p95_solve_ms'] or 0:>7.2f} "
-        f"{t['worst_v_ratio'] or 0:>7.3f} {t['worst_a_ratio'] or 0:>7.3f} {t['worst_j_ratio'] or 0:>7.3f}"
+        f"{t['worst_v_ratio'] or 0:>7.3f} {t['worst_a_ratio'] or 0:>7.3f} {t['worst_j_ratio'] or 0:>7.3f} "
+        f"{t['slow_count']:>5} {t['worst_time_scaling'] or 0:>7.3f}"
     )
+    if t["slow_count"]:
+        worst_notes = [
+            f"{fs['id']}:{fs['worst_slow_seed']} ({fs['worst_time_scaling']:.3f}x)"
+            for fs in family_summaries
+            if fs["slow_count"] > 0
+        ]
+        print(f"Slow (time_scaling > 1.05): {t['slow_count']} · worst: " + ", ".join(worst_notes))
     print(f"Elapsed: {elapsed:.2f}s ({summary['meta']['cases_per_sec']:.0f} cases/s) · Specimens saved: {len(specimens)}")
     print(f"Output: {out_dir}")
 
