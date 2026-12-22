@@ -96,3 +96,37 @@ def test_path_blending_caption_conditional_on_300(monkeypatch, tmp_path):
     plot("path_blending", rows_with_300, tmp_path / "with_300.png")
     joined_300 = "\n".join(captured["texts"])
     assert "300-waypoint" in joined_300
+
+
+def test_plan_options_presets():
+    vegam = pytest.importorskip("vegam")
+    from study import plan_options
+
+    default_opts = plan_options(vegam, "default")
+    cons_opts = plan_options(vegam, "conservative")
+    assert default_opts is not None
+    assert cons_opts is not None
+    assert cons_opts.enforcement.grid_refinements > default_opts.enforcement.grid_refinements
+    assert cons_opts.enforcement.max_iterations > default_opts.enforcement.max_iterations
+    assert cons_opts.enforcement.samples_per_segment > default_opts.enforcement.samples_per_segment
+    with pytest.raises(ValueError, match="preset"):
+        plan_options(vegam, "invalid")
+
+
+def test_grid_convergence_both_presets():
+    pytest.importorskip("vegam")
+    import argparse
+
+    import grid_convergence
+
+    parser = argparse.ArgumentParser()
+    grid_convergence.options(parser)
+    for preset in ("default", "conservative"):
+        args = parser.parse_args(
+            ["--problems", "1", "--gridpoints-per-segment", "5", "--samples", "501"]
+        )
+        args.warmups = 0
+        args.reps = 1
+        args.preset = preset
+        rows = list(grid_convergence.run(args))
+        assert rows and any(r["method"] == "TOPPRA3" and r["success"] == 1 for r in rows)

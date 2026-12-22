@@ -15,12 +15,30 @@ function setZoom(enlarged, x = 0.5, y = 0.5) {
   }
 }
 
+const missing = document.createElement('p');
+missing.className = 'note';
+missing.style.padding = '24px';
+missing.hidden = true;
+frame.append(missing);
+
+image.onload = () => {
+  image.hidden = false;
+  missing.hidden = true;
+};
+image.onerror = () => {
+  image.hidden = true;
+  missing.hidden = false;
+  missing.textContent = 'This study report has not been generated for the selected preset yet. Run make bench-both PUBLISH=1 to publish both presets.';
+};
+
 function show(index) {
   current = (index + studies.length) % studies.length;
   const study = studies[current];
   document.getElementById('studyTitle').textContent = study.firstChild.textContent.trim();
   document.getElementById('studyCount').textContent = `${current + 1} / ${studies.length}`;
   setZoom(false);
+  image.hidden = false;
+  missing.hidden = true;
   image.alt = study.querySelector('span').textContent;
   image.src = study.href;
   if (!viewer.open) viewer.showModal();

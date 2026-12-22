@@ -47,14 +47,15 @@ Case generate(int dof, int count, bool smooth) {
   return c;
 }
 
-WaypointResult retime(const Case& c, bench::Timer& timer) {
+WaypointResult retime(const Case& c, bench::Timer& timer, bool conservative) {
   auto path = PiecewisePolyPath::cubicSpline(c.poses, Vector::LinSpaced(c.poses.size(), 0, 1),
                                              {BoundaryCond::Clamped, BoundaryCond::Clamped});
   LinearConstraintPtrs limits{std::make_shared<constraint::JointVelocity>(c.v),
                               std::make_shared<constraint::JointAcceleration>(c.a),
                               std::make_shared<constraint::JointJerk>(c.j)};
+  const PlanOptions options = conservative ? conservativePlanOptions() : defaultPlanOptions();
   timer.ready = Clock::now();
-  auto result = plan(path, limits);
+  auto result = plan(path, limits, options);
   if (!result.ok()) throw std::runtime_error(result.data.message);
   return {result.trajectory, result.trajectory->timesAtPathPositions(path->waypointPositions())};
 }
@@ -167,9 +168,34 @@ void cloud(const Case& c) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  const int reps = argc > 1 ? std::stoi(argv[1]) : 3, warmups = argc > 2 ? std::stoi(argv[2]) : 1;
-  bool online = argc == 4 && std::string(argv[3]) == "--cloud";
-  if (reps < 1 || warmups < 0 || (argc > 3 && !online)) return 2;
+  int reps = 3, warmups = 1;
+  int pos = 0;
+  bool online = false;
+  bool conservative = false;
+  for (int i = 1; i < argc; ++i) {
+    const std::string arg = argv[i];
+    if (arg == "--cloud") {
+      online = true;
+    } else if (arg == "--conservative") {
+      conservative = true;
+    } else if (arg == "--default") {
+      conservative = false;
+    } else if (arg == "--preset" && i + 1 < argc) {
+      const std::string val = argv[++i];
+      if (val == "conservative") conservative = true;
+      else if (val == "default") conservative = false;
+      else return 2;
+    } else if (pos == 0) {
+      reps = std::stoi(arg);
+      ++pos;
+    } else if (pos == 1) {
+      warmups = std::stoi(arg);
+      ++pos;
+    } else {
+      return 2;
+    }
+  }
+  if (reps < 1 || warmups < 0) return 2;
 #ifndef VEGAM_BENCHMARK_RUCKIG
   if (online) {
     std::cerr << "Configure with -DVEGAM_BENCHMARK_RUCKIG=ON to use --cloud.\n";
@@ -191,7 +217,8 @@ int main(int argc, char** argv) {
         }
       };
       run("TOPPRA3", [&] {
-        local(c, "TOPPRA3", reps, warmups, [&](bench::Timer& timer) { return retime(c, timer); });
+        local(c, "TOPPRA3", reps, warmups,
+              [&](bench::Timer& timer) { return retime(c, timer, conservative); });
       });
       run("WaypointSolver", [&] {
         local(c, "WaypointSolver", reps, warmups, [&](bench::Timer& timer) {

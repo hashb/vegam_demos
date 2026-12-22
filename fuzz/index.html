@@ -42,8 +42,14 @@
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
         <label>Dataset
           <select id="datasetSelect" aria-label="Select fuzz dataset">
-            <option value="results/extended-1m" selected>Extended 1M (C++17 · 1,000,000 cases)</option>
-            <option value="results">Standard 9.3K (Python · 9,270 cases)</option>
+            <option value="extended-1m" selected>Extended 1M (C++17 · 1,000,000 cases)</option>
+            <option value="standard">Standard 9.3K (Python · 9,270 cases)</option>
+          </select>
+        </label>
+        <label>Plan options
+          <select id="presetSelect" aria-label="Select plan options preset">
+            <option value="default" selected>Default</option>
+            <option value="conservative">Conservative</option>
           </select>
         </label>
         <label class="file-btn" title="Drop in your own local summary.json or specimens.json">

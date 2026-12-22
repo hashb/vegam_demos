@@ -29,6 +29,12 @@ def main():
         cmd.add_argument("--directory", type=Path, default=Path("build") / name)
         cmd.add_argument("--reps", type=int, default=3)
         cmd.add_argument("--warmups", type=int, default=1)
+        cmd.add_argument(
+            "--preset",
+            choices=("default", "conservative"),
+            default="default",
+            help="vegam PlanOptions preset to use (default or conservative)",
+        )
         cmd.add_argument("--plot-only", action="store_true", help="Redraw from summary.csv in --directory")
         if name in ("solver_scaling", "waypoint_quality"):
             cmd.add_argument("--bin-dir", type=Path, default=Path("build/benchmarks"))
@@ -46,7 +52,13 @@ def main():
     out = args.directory
     if not args.plot_only:
         if hasattr(args, "bin_dir"):
-            command = [str((args.bin_dir / args.study).resolve()), str(args.reps), str(args.warmups)]
+            command = [
+                str((args.bin_dir / args.study).resolve()),
+                str(args.reps),
+                str(args.warmups),
+                "--preset",
+                args.preset,
+            ]
             if getattr(args, "cloud", False):
                 command.append("--cloud")
             trials = list(csv.DictReader(subprocess.check_output(command, text=True).splitlines()))

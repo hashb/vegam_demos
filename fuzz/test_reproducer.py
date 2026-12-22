@@ -135,3 +135,27 @@ def test_cpp_waypoint_solver_reproducer_emits_cpp_snippet() -> None:
     script = build_python_reproducer(sp)
     assert "WaypointSolver" in script
     assert "vegam.plan(" not in script
+
+
+def test_python_conservative_reproducer_matches_duration() -> None:
+    from fuzz.families import set_conservative_options, use_conservative_options
+
+    prev = use_conservative_options()
+    for family, seed in (("hairpin_reversals", 1001), ("bimanual_and_action_chunks", 1001)):
+        set_conservative_options(True)
+        try:
+            report, specimen = FAMILY_MAP[family].fn(seed)
+        finally:
+            set_conservative_options(prev)
+        assert report["outcome"] == "PASS", f"{family}:{seed}: {report}"
+        assert specimen["options"]["conservative"] is True
+        script = build_python_reproducer(specimen)
+        assert "conservative_plan_options" in script
+        orig_dur = float(specimen["native"]["duration_s"])
+        status, repro_dur = _run_repro(specimen)
+        assert status.endswith("OK"), f"conservative {family}:{seed}: {status}"
+        assert repro_dur is not None
+        tol = max(1e-3 * orig_dur, 1e-5)
+        assert abs(repro_dur - orig_dur) <= tol, (
+            f"conservative {family}:{seed} mismatch: orig={orig_dur:.6f}s repro={repro_dur:.6f}s"
+        )

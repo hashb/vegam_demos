@@ -3,12 +3,43 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:-all}
+shift || true
 case "$mode" in
-  all|quick|ur5e|plots) ;;
-  *) echo "Usage: bash scripts/bench.sh [all|quick|ur5e|plots]" >&2; exit 2 ;;
+  all|quick|ur5e|plots|both|both-quick) ;;
+  *) echo "Usage: bash scripts/bench.sh [all|quick|ur5e|plots|both|both-quick] [--preset default|conservative|both] [--publish]" >&2; exit 2 ;;
 esac
+
+preset="default"
+publish=0
+if [[ "$mode" == both || "$mode" == both-quick ]]; then
+  preset="both"
+fi
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --preset)
+      preset="${2:-}"
+      shift 2
+      ;;
+    --publish)
+      publish=1
+      shift
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      exit 2
+      ;;
+  esac
+done
+case "$preset" in
+  default|conservative|both) ;;
+  *) echo "Invalid --preset '$preset' (expected default, conservative, or both)." >&2; exit 2 ;;
+esac
+
 work="$PWD/build/bench"
 results="$work/results"
+if [[ "$publish" == 1 ]]; then
+  results="$PWD/benchmarks/results/m4-max"
+fi
 export MPLCONFIGDIR="$work/matplotlib" MPLBACKEND=Agg
 studies=(solver_scaling waypoint_quality grid_convergence path_blending scene_retiming)
 
@@ -59,14 +90,23 @@ export_source() {
   touch "$dest/.exported"
 }
 
+vegam_src_arg="${VEGAM_SOURCE_DIR:-../vegam}"
 vegam_rev=6eaf7eaa51fb54a71ab8d612c825c925afa00ef8  # v0.0.4
 stock_rev=7a7bbcaa1a47c324964d4f013a1e21642edc9eac
 patched_rev=125d6fcca23a46d68b2a3cbb16f407325c8a5f38
 vamp_rev=7a5052da0565ac17825af217ea82978ad46b28f6
-vegam="$work/src/$vegam_rev"
 stock="$work/src/$stock_rev"
 patched="$work/src/$patched_rev"
-export_source "${VEGAM_SOURCE_DIR:-../vegam}" https://github.com/hashb/vegam.git "$vegam_rev" "$vegam"
+
+if [[ "${VEGAM_USE_LOCAL:-0}" == 1 ]] || {
+  [[ "$preset" != "default" ]] && [[ -f "$vegam_src_arg/include/vegam/planner.hpp" ]] && \
+    grep -q "conservativePlanOptions" "$vegam_src_arg/include/vegam/planner.hpp"
+}; then
+  vegam="$(cd "$vegam_src_arg" && pwd)"
+else
+  vegam="$work/src/$vegam_rev"
+  export_source "$vegam_src_arg" https://github.com/hashb/vegam.git "$vegam_rev" "$vegam"
+fi
 export_source "${TOPPRA_SOURCE_DIR:-../toppra}" https://github.com/hashb/toppra.git "$stock_rev" "$stock"
 export_source "${TOPPRA_SOURCE_DIR:-../toppra}" https://github.com/hashb/toppra.git "$patched_rev" "$patched"
 
@@ -108,37 +148,53 @@ if [[ "$mode" != ur5e ]]; then
   resources="$work/src/$vamp_rev/resources"
   if [[ ! -s "$resources/ur5/problems.json" ]]; then
     mkdir -p "$resources/ur5"
-    fetch_resource problem_tar_to_pkl_json.py 5cc080ab27f8f96216f982dc643edc2c2f23c389
+    fetch_resource problem_tar_to_pkl_json.py 5cc080ab27f8f96216f982dc43edc2c2f23c389
     fetch_resource ur5/problems.tar.bz2 2d2600d8cf31da0f97b4d58cefec571492289846
     python "$resources/problem_tar_to_pkl_json.py" --robot ur5
   fi
 fi
 
 # Keep the smoke run separate so it never replaces the full set of results.
-set --
-if [[ "$mode" == quick ]]; then
+is_quick=0
+if [[ "$mode" == quick || "$mode" == both-quick ]]; then
+  is_quick=1
   results="$work/quick"
-  set -- --warmups 0 --reps 1 --grid-points 41 81
+fi
+
+ur5e_args=()
+if [[ "$is_quick" == 1 ]]; then
+  ur5e_args=(--warmups 0 --reps 1 --grid-points 41 81)
 fi
 python benchmarks/ur5e/run.py --stock "$work/stock" --optimized "$work/patched" \
-  --directory "$results/ur5e" "$@"
+  --directory "$results/ur5e" "${ur5e_args[@]}"
 
 if [[ "$mode" != ur5e ]]; then
-  for study in "${studies[@]}"; do
-    set -- --directory "$results/$study"
-    case "$study" in
-      solver_scaling|waypoint_quality) set -- "$@" --bin-dir "$work/native" ;;
-      scene_retiming) set -- "$@" --vamp-resources "$resources" ;;
-    esac
-    if [[ "$mode" == quick ]]; then
-      set -- "$@" --warmups 0 --reps 1
-      case "$study" in
-        grid_convergence|scene_retiming) set -- "$@" --problems 2 ;;
-        path_blending) set -- "$@" --paths 1 ;;
-      esac
+  if [[ "$preset" == both ]]; then
+    presets=(default conservative)
+  else
+    presets=("$preset")
+  fi
+  for p in "${presets[@]}"; do
+    out_root="$results"
+    if [[ "$p" == conservative ]]; then
+      out_root="$results/conservative"
     fi
-    echo "Running $study"
-    python benchmarks/run_study.py "$study" "$@"
+    for study in "${studies[@]}"; do
+      study_args=(--directory "$out_root/$study" --preset "$p")
+      case "$study" in
+        solver_scaling|waypoint_quality) study_args+=(--bin-dir "$work/native") ;;
+        scene_retiming) study_args+=(--vamp-resources "$resources") ;;
+      esac
+      if [[ "$is_quick" == 1 ]]; then
+        study_args+=(--warmups 0 --reps 1)
+        case "$study" in
+          grid_convergence|scene_retiming) study_args+=(--problems 2) ;;
+          path_blending) study_args+=(--paths 1) ;;
+        esac
+      fi
+      echo "Running $study (preset=$p)"
+      python benchmarks/run_study.py "$study" "${study_args[@]}"
+    done
   done
 fi
 echo "Benchmark reports: $results"

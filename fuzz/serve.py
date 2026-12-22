@@ -28,7 +28,7 @@ from fuzz.run_case import (  # noqa: E402
 )
 
 _CACHE_MAX = 256
-_CACHE: OrderedDict[tuple[str, str, int], dict[str, Any]] = OrderedDict()
+_CACHE: OrderedDict[tuple[str, bool, str, int], dict[str, Any]] = OrderedDict()
 _CACHE_LOCK = threading.Lock()
 
 _FAILURES: dict[str, list[dict[str, Any]]] = {}
@@ -55,7 +55,7 @@ def _load_failures(dataset: str) -> list[dict[str, Any]]:
         by_id = index["by_id"]
         items: list[dict[str, Any]] = []
 
-        if dataset == "extended-1m":
+        if dataset.startswith("extended-1m"):
             log_path = ds_dir / "failures.jsonl"
             filter_all = False
         else:
@@ -110,7 +110,10 @@ def _load_failures(dataset: str) -> list[dict[str, Any]]:
 
 
 def _get_cached_case(ref_info: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-    key = (ref_info["engine"], ref_info["family"], int(ref_info["seed"]))
+    conservative = bool(
+        ref_info.get("conservative", DATASETS.get(ref_info.get("dataset") or "", {}).get("conservative", False))
+    )
+    key = (ref_info["engine"], conservative, ref_info["family"], int(ref_info["seed"]))
     with _CACHE_LOCK:
         hit = _CACHE.get(key)
         if hit is not None:

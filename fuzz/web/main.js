@@ -309,8 +309,9 @@ function renderKPIs() {
   const t = summary.totals;
   const fails = t.solver_fail + t.oracle_fail + t.exception;
   const worstRatio = Math.max(t.worst_v_ratio || 0, t.worst_a_ratio || 0, t.worst_j_ratio || 0);
+  const presetLabel = m.preset ? ` (${m.preset} options)` : '';
   $('heroIntro').textContent =
-    `vegam v${m.vegam_version} tested on ${m.total_cases.toLocaleString()} seeded cases across ` +
+    `vegam v${m.vegam_version}${presetLabel} tested on ${m.total_cases.toLocaleString()} seeded cases across ` +
     `${m.total_families} issue-driven families grounded in ${m.total_issues} verified bugs from ` +
     `${m.total_repos} robotics repositories (${m.elapsed_s}s, ${Math.round(m.cases_per_sec).toLocaleString()} cases/s).`;
 
@@ -518,7 +519,11 @@ function filteredSpecimens() {
 }
 
 function datasetNameFromDir(dir) {
-  return String(dir || '').includes('extended-1m') ? 'extended-1m' : 'standard';
+  const d = String(dir || '');
+  if (d.includes('extended-1m-conservative')) return 'extended-1m-conservative';
+  if (d.includes('extended-1m')) return 'extended-1m';
+  if (d.includes('conservative')) return 'standard-conservative';
+  return 'standard';
 }
 
 function buildDatasetIndex(sum) {
@@ -1237,7 +1242,23 @@ function updateDatasetLinks(baseDir) {
   $('specimensJsonLink').href = `${baseDir}/specimens.json`;
 }
 
+function resolveDatasetDir(dataset, preset) {
+  if (dataset === 'standard' || dataset === 'results') {
+    return preset === 'conservative' ? 'results/conservative' : 'results';
+  }
+  return preset === 'conservative' ? 'results/extended-1m-conservative' : 'results/extended-1m';
+}
+
+function selectedDatasetDir() {
+  const dataset = $('datasetSelect')?.value || 'extended-1m';
+  const preset = $('presetSelect')?.value || 'default';
+  return resolveDatasetDir(dataset, preset);
+}
+
 async function loadDataset(baseDir, { skipInitialNav = false } = {}) {
+  const reqSeq = ++loadSeq;
+  const preset = $('presetSelect')?.value || 'default';
+  const dataset = $('datasetSelect')?.value || 'extended-1m';
   currentDatasetDir = baseDir;
   onDemandSpecs.clear();
   failPageCache.clear();
@@ -1249,9 +1270,17 @@ async function loadDataset(baseDir, { skipInitialNav = false } = {}) {
     fetch(`${baseDir}/summary.json`),
     fetch(`${baseDir}/specimens.json`),
   ]);
-  if (!sumRes.ok) throw new Error(`Failed to load ${baseDir}/summary.json`);
+  if (reqSeq !== loadSeq) return;
+  if (!sumRes.ok) {
+    if (preset === 'conservative') {
+      const cmd = dataset === 'standard' ? 'make fuzz-both PUBLISH=1' : 'make fuzz-1m-both PUBLISH=1';
+      throw new Error(`Conservative results (${baseDir}) have not been published yet. Run ${cmd} to generate them.`);
+    }
+    throw new Error(`Failed to load ${baseDir}/summary.json (HTTP ${sumRes.status})`);
+  }
   const sumJson = await sumRes.json();
   const specJson = specRes.ok ? await specRes.json() : { specimens: [] };
+  if (reqSeq !== loadSeq) return;
   applyData(sumJson, specJson.specimens || [], { skipInitialNav });
 }
 
@@ -1267,8 +1296,17 @@ async function checkOnDemandHealth() {
 }
 
 async function boot() {
-  const initialDir = $('datasetSelect')?.value || 'results/extended-1m';
-  const requestedCase = new URLSearchParams(location.search).get('case');
+  const params = new URLSearchParams(location.search);
+  const requestedDataset = params.get('dataset');
+  const requestedPreset = params.get('preset');
+  const requestedCase = params.get('case');
+  if (requestedDataset && $('datasetSelect') && Array.from($('datasetSelect').options).some((o) => o.value === requestedDataset)) {
+    $('datasetSelect').value = requestedDataset;
+  }
+  if (requestedPreset && $('presetSelect') && Array.from($('presetSelect').options).some((o) => o.value === requestedPreset)) {
+    $('presetSelect').value = requestedPreset;
+  }
+  const initialDir = selectedDatasetDir();
   currentDatasetDir = initialDir;
   updateDatasetLinks(initialDir);
   $('heroIntro').textContent = `Loading ${initialDir} results…`;
@@ -1279,7 +1317,15 @@ async function boot() {
     fetch(`${initialDir}/specimens.json`),
   ]);
   onDemandHealth = health;
-  if (!sumRes.ok) throw new Error(`Failed to load ${initialDir}/summary.json`);
+  if (!sumRes.ok) {
+    const preset = $('presetSelect')?.value || 'default';
+    if (preset === 'conservative') {
+      const dataset = $('datasetSelect')?.value || 'extended-1m';
+      const cmd = dataset === 'standard' ? 'make fuzz-both PUBLISH=1' : 'make fuzz-1m-both PUBLISH=1';
+      throw new Error(`Conservative results (${initialDir}) have not been published yet. Run ${cmd} to generate them.`);
+    }
+    throw new Error(`Failed to load ${initialDir}/summary.json (HTTP ${sumRes.status})`);
+  }
   const sumJson = await sumRes.json();
   const specJson = specRes.ok ? await specRes.json() : { specimens: [] };
   applyData(sumJson, specJson.specimens || [], { skipInitialNav: Boolean(requestedCase) });
@@ -1366,12 +1412,14 @@ $('failNextPageBtn')?.addEventListener('click', () => {
   }
 });
 
-// Dataset switcher
-$('datasetSelect')?.addEventListener('change', (e) => {
-  loadDataset(e.target.value).catch((err) => {
-    $('heroIntro').textContent = 'Failed to load dataset: ' + err.message;
+// Dataset and Plan options switchers
+function reloadSelectedDataset() {
+  loadDataset(selectedDatasetDir()).catch((err) => {
+    $('heroIntro').textContent = err.message;
   });
-});
+}
+$('datasetSelect')?.addEventListener('change', reloadSelectedDataset);
+$('presetSelect')?.addEventListener('change', reloadSelectedDataset);
 
 // Local summary.json loader
 $('loadFile').addEventListener('change', async (e) => {
