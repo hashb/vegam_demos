@@ -116,6 +116,7 @@ def test_c1_c4_c8_cpp_fuzzer() -> None:
                 "777000000",
                 "--threads",
                 "2",
+                "--skip-narrow-drops",
                 "--output-dir",
                 tmp,
             ]

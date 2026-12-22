@@ -365,34 +365,112 @@ def run_case_specimen(ref_info: dict[str, Any]) -> dict[str, Any]:
 
 def build_python_reproducer(sp: dict[str, Any]) -> str:
     """Mirror fuzz/web/replay.js buildPythonReproducer for CLI --repro output."""
+    if sp.get("path_type") == "waypoint_solver" or sp.get("algorithm") == "waypoint_solver":
+        wps = sp.get("waypoints") or []
+        wp_lines = ", ".join("{" + ", ".join(json.dumps(x) for x in row) + "}" for row in wps)
+        v_lit = ", ".join(json.dumps(x) for x in (sp.get("vmax") or []))
+        a_lit = ", ".join(json.dumps(x) for x in (sp.get("amax") or []))
+        j_lit = ", ".join(json.dumps(x) for x in (sp.get("jmax") or []))
+        dof = int(sp.get("dof") or (len(wps[0]) if wps else 0))
+        return "\n".join([
+            "// WaypointSolver is C++/WASM-only (not exposed in Python).",
+            "#include <iostream>",
+            "#include <vegam/all.hpp>",
+            "",
+            "int main() {",
+            f"  vegam::Vectors wps = {{{wp_lines}}};",
+            f"  vegam::Vector vmax({dof}); vmax << {v_lit};",
+            f"  vegam::Vector amax({dof}); amax << {a_lit};",
+            f"  vegam::Vector jmax({dof}); jmax << {j_lit};",
+            "  vegam::algorithm::WaypointSolver solver;",
+            "  auto result = solver.solve(wps, vmax, amax, jmax);",
+            "  std::cout << (result.trajectory ? result.trajectory->duration() : -1.0) << '\n';",
+            "  return 0;",
+            "}",
+        ])
     lines = [
         "import numpy as np",
         "import vegam",
         "from vegam import constraint",
+    ]
+    if sp.get("tool_chain"):
+        lines.append("from fuzz.kinematics import make_fr3_like_chain, make_ur5_like_chain")
+    if sp.get("dynamics_dof"):
+        lines.append("from fuzz.kinematics import PlanarArmDynamics")
+    lines.extend([
         "",
         f"waypoints = np.array({json.dumps(sp.get('waypoints') or [])})",
-    ]
+    ])
     ptype = sp.get("path_type")
+    lb = sp.get("lower_bound")
+    ub = sp.get("upper_bound")
     if ptype == "blended":
-        lines.append(f"path = vegam.BlendedPath(waypoints, {json.dumps(sp.get('blend_tolerance'))})")
+        extra_args = []
+        if lb is not None and ub is not None:
+            extra_args.append(f"lower_bound=np.array({json.dumps(lb)})")
+            extra_args.append(f"upper_bound=np.array({json.dumps(ub)})")
+        suffix = (", " + ", ".join(extra_args)) if extra_args else ""
+        lines.append(f"path = vegam.BlendedPath(waypoints, {json.dumps(sp.get('blend_tolerance'))}{suffix})")
     elif ptype == "hermite":
         lines.append(f"derivs = np.array({json.dumps(sp.get('hermite_derivatives') or [])})")
         lines.append(f"s_pos = np.array({json.dumps(sp.get('path_positions') or [])})")
         lines.append("path = vegam.PiecewisePolyPath.cubic_hermite_spline(waypoints, derivs, s_pos)")
+    elif ptype == "linear_smoothed":
+        lines.append(
+            "coeffs = [np.stack([waypoints[i + 1] - waypoints[i], waypoints[i]]) for i in range(len(waypoints) - 1)]"
+        )
+        lines.append("raw = vegam.PiecewisePolyPath(coeffs, [float(i) for i in range(len(waypoints))])")
+        if lb is not None and ub is not None:
+            lines.append(
+                f"sopts = vegam.PathSmoothingOptions(lower_bound=np.array({json.dumps(lb)}), "
+                f"upper_bound=np.array({json.dumps(ub)}))"
+            )
+            lines.append(f"path = vegam.smooth_path(raw, {json.dumps(sp.get('smooth_tolerance'))}, options=sopts)")
+        else:
+            lines.append(f"path = vegam.smooth_path(raw, {json.dumps(sp.get('smooth_tolerance'))})")
     elif ptype == "spline_smoothed":
         bc = json.dumps(sp.get("bc_type") or "clamped")
         lines.append(f"raw = vegam.SplineInterpolator(waypoints, bc_type={bc})")
-        lines.append(f"path = vegam.smooth_path(raw, {sp.get('smooth_tolerance')})")
+        if lb is not None and ub is not None:
+            lines.append(
+                f"sopts = vegam.PathSmoothingOptions(lower_bound=np.array({json.dumps(lb)}), "
+                f"upper_bound=np.array({json.dumps(ub)}))"
+            )
+            lines.append(f"path = vegam.smooth_path(raw, {json.dumps(sp.get('smooth_tolerance'))}, options=sopts)")
+        else:
+            lines.append(f"path = vegam.smooth_path(raw, {json.dumps(sp.get('smooth_tolerance'))})")
     else:
         pos = sp.get("path_positions")
         pos_arg = f", path_positions=np.array({json.dumps(pos)})" if pos else ""
-        bc = json.dumps(sp.get("bc_type") or "clamped")
+        if sp.get("bc_order") and sp.get("bc_start") is not None and sp.get("bc_end") is not None:
+            order = int(sp["bc_order"])
+            bc = (
+                f"(({order}, np.array({json.dumps(sp['bc_start'])})), "
+                f"({order}, np.array({json.dumps(sp['bc_end'])})))"
+            )
+        else:
+            bc = json.dumps(sp.get("bc_type") or "clamped")
         lines.append(f"path = vegam.SplineInterpolator(waypoints{pos_arg}, bc_type={bc})")
 
     scale = sp.get("scale")
     if scale:
         lines.append(f"scale = lambda s: float(np.interp(s, {json.dumps(scale['s'])}, {json.dumps(scale['v'])}))")
     s_arg = ", scale=scale" if scale else ""
+    tool_chain = sp.get("tool_chain")
+    tool_scale = sp.get("tool_scale")
+    ts_arg = ""
+    if tool_chain:
+        fn = "make_fr3_like_chain" if "fr3" in tool_chain else "make_ur5_like_chain"
+        lines.append(f"chain = {fn}()")
+        if tool_scale:
+            lines.append(
+                f"tool_scale = lambda s: float(np.interp(s, {json.dumps(tool_scale['s'])}, {json.dumps(tool_scale['v'])}))"
+            )
+            ts_arg = ", scale=tool_scale"
+    dyn_dof = sp.get("dynamics_dof")
+    if dyn_dof:
+        lines.append(f"dyn = PlanarArmDynamics({int(dyn_dof)})")
+
     lines.append("limits = [")
     if sp.get("vmax"):
         lines.append(f"    constraint.JointVelocity({json.dumps(sp['vmax'])}{s_arg}),")
@@ -406,16 +484,44 @@ def build_python_reproducer(sp: dict[str, Any]) -> str:
         lines.append(f"    constraint.JointJerk({json.dumps(sp['jmax'])}{s_arg}),")
     elif sp.get("jmax_asym"):
         lines.append(f"    constraint.JointJerk({json.dumps(sp['jmax_asym'])}{s_arg}),")
+    if tool_chain:
+        is_axis = sp.get("tool_mode") == "axis"
+        if sp.get("tool_v_lim"):
+            vval = sp["tool_v_lim"]
+            cls = "ToolVelocity" if is_axis else "ToolVelocityNorm"
+            lit = json.dumps(vval if is_axis else (vval[0] if isinstance(vval, list) else vval))
+            lines.append(f"    constraint.{cls}(chain.tool_vel, {lit}{ts_arg}),")
+        if sp.get("tool_a_lim"):
+            aval = sp["tool_a_lim"]
+            cls = "ToolAcceleration" if is_axis else "ToolAccelerationNorm"
+            lit = json.dumps(aval if is_axis else (aval[0] if isinstance(aval, list) else aval))
+            lines.append(f"    constraint.{cls}(chain.tool_acc, {lit}{ts_arg}),")
+        if sp.get("tool_j_lim"):
+            jval = sp["tool_j_lim"]
+            cls = "ToolJerk" if is_axis else "ToolJerkNorm"
+            lit = json.dumps(jval if is_axis else (jval[0] if isinstance(jval, list) else jval))
+            lines.append(f"    constraint.{cls}(chain.tool_jerk, {lit}{ts_arg}),")
+    if dyn_dof:
+        if sp.get("tau_lim"):
+            lines.append(f"    constraint.JointTorque(dyn.inv_dyn, {json.dumps(sp['tau_lim'])}),")
+        if sp.get("tau_dot_lim"):
+            lines.append(
+                f"    constraint.JointTorqueRate.from_inverse_dynamics_dot(dyn.inv_dyn_dot, {json.dumps(sp['tau_dot_lim'])}),"
+            )
     lines.append("]")
     opts = sp.get("options") or {}
     algo = opts.get("algorithm") or sp.get("algorithm") or "auto"
     opt_parts = [f"algorithm={json.dumps(algo)}"]
     if (opts.get("intervals") or 0) > 0:
         opt_parts.append(f"intervals={opts['intervals']}")
+    if sp.get("gridpoints"):
+        opt_parts.append(f"gridpoints=np.array({json.dumps(sp['gridpoints'])})")
     if (opts.get("duration") or 0) > 0:
         opt_parts.append(f"duration={opts['duration']}")
     if (opts.get("cycle_time") or 0) > 0:
         opt_parts.append(f"cycle_time={opts['cycle_time']}")
+    if opts.get("output"):
+        opt_parts.append(f"parameterizer={json.dumps(opts['output'])}")
     lines.append(f"result = vegam.plan(path, limits, {', '.join(opt_parts)})")
     lines.append("print(result.status, result.data.message, result.trajectory.duration if result.trajectory else None)")
     return "\n".join(lines)
