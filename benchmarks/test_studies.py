@@ -50,3 +50,49 @@ def test_redraw(study, tmp_path):
     assert all(float(r[k]) >= 0 for r in rows for k in PHASES)
     plot(study, rows, tmp_path / "report.png")
     assert (tmp_path / "report.png").read_bytes().startswith(b"\x89PNG")
+
+
+def test_grid_convergence_auto_label(monkeypatch, tmp_path):
+    from matplotlib.figure import Figure
+
+    captured = {}
+    orig_savefig = Figure.savefig
+
+    def _capture(self, *args, **kwargs):
+        captured["labels"] = [[t.get_text() for t in ax.get_xticklabels()] for ax in self.axes]
+        return orig_savefig(self, *args, **kwargs)
+
+    monkeypatch.setattr(Figure, "savefig", _capture)
+    folder = Path(__file__).parent / "results" / "m4-max" / "grid_convergence"
+    with (folder / "summary.csv").open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    rows.extend({**r, "case": "auto"} for r in list(rows) if r["case"] == "50")
+    plot("grid_convergence", rows, tmp_path / "report_auto.png")
+    assert (tmp_path / "report_auto.png").read_bytes().startswith(b"\x89PNG")
+    assert any("auto" in lbls for lbls in captured["labels"])
+
+
+def test_path_blending_caption_conditional_on_300(monkeypatch, tmp_path):
+    from matplotlib.figure import Figure
+
+    captured = {}
+    orig_savefig = Figure.savefig
+
+    def _capture(self, *args, **kwargs):
+        captured["texts"] = [t.get_text() for t in self.texts]
+        return orig_savefig(self, *args, **kwargs)
+
+    monkeypatch.setattr(Figure, "savefig", _capture)
+    folder = Path(__file__).parent / "results" / "m4-max" / "path_blending"
+    with (folder / "summary.csv").open(newline="") as f:
+        rows = list(csv.DictReader(f))
+
+    plot("path_blending", rows, tmp_path / "without_300.png")
+    joined = "\n".join(captured["texts"])
+    assert "40-waypoint" in joined
+    assert "300-waypoint" not in joined
+
+    rows_with_300 = rows + [{**r, "case": "300"} for r in rows if r["case"] == "40"]
+    plot("path_blending", rows_with_300, tmp_path / "with_300.png")
+    joined_300 = "\n".join(captured["texts"])
+    assert "300-waypoint" in joined_300

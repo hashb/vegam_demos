@@ -1,9 +1,16 @@
 #include "timing.hpp"
+#include <cstdint>
 #include <iomanip>
-#include <cstdlib>
+#include <random>
 #include <type_traits>
 
 using namespace vegam;
+
+namespace {
+double uni(std::mt19937_64& rng, double a, double b) {
+  return a + (b - a) * (static_cast<double>(rng() >> 11) * 0x1.0p-53);
+}
+}  // namespace
 
 template <class Solver>
 void run(const Vectors& points, int intervals, int seed, int rep, const char* method,
@@ -43,9 +50,13 @@ int main(int argc, char** argv) {
   bench::header(",v_ratio,a_ratio,success");
   for (int n : {50, 100, 200, 400}) {
     for (int seed = 1; seed <= 5; ++seed) {
-      std::srand(seed);
+      std::mt19937_64 rng(static_cast<std::uint64_t>(seed));
       Vectors points;
-      for (int i = 0; i < 6; ++i) points.push_back(Vector::Random(6));
+      for (int i = 0; i < 6; ++i) {
+        Vector q(6);
+        for (Eigen::Index j = 0; j < 6; ++j) q[j] = uni(rng, -1.0, 1.0);
+        points.push_back(q);
+      }
       for (int rep = -warmups; rep < reps; ++rep) {
         run<algorithm::TOPPRA>(points, n, seed, rep, "TOPPRA", false);
         run<algorithm::TOPPRA3>(points, n, seed, rep, "TOPPRA3", false);

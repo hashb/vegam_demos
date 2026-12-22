@@ -25,7 +25,7 @@ def options(parser):
     parser.add_argument(
         "--gridpoints-per-segment",
         nargs="+",
-        default=["5", "20", "50"],
+        default=["5", "20", "50", "auto"],
         help="gridpoint intervals per spline segment (N = value * (waypoints - 1)); "
         "'auto' uses vegam's gridpoint proposal",
     )
