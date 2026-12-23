@@ -8,12 +8,17 @@ from pathlib import Path
 import numpy as np
 
 STYLES = {
-    "vegam": ("vegam", "#007765", "o"),
-    "toppra_python": ("TOPPRA Python", "#7950b4", "s"),
-    "toppra_cpp": ("TOPPRA C++", "#bb481d", "^"),
+    "vegam": ("vegam (TOPPRA)", "#007765", "o"),
     "toppra_cpp_optimized": ("TOPPRA C++ (patched)", "#1463b0", "D"),
+    "toppra_cpp": ("TOPPRA C++", "#bb481d", "^"),
+    "toppra_python": ("TOPPRA Python", "#7950b4", "s"),
+    "vegam_toppra3": ("vegam (TOPPRA3)", "#0b7285", "P"),
 }
-TITLES = {"cubic": "Cubic spline", "constant": "Constant acceleration"}
+TITLES = {
+    "cubic": "Cubic spline",
+    "constant": "Constant acceleration",
+    "quintic": "Quintic spline (TOPPRA3)",
+}
 PHASES = {
     "preprocessing_ms": "Preprocessing",
     "parameterization_ms": "Solving",
@@ -35,13 +40,25 @@ def aggregate(rows, per_path):
     groups = defaultdict(list)
     for row in rows:
         case = row["case"] if per_path else "all"
-        groups[row["output"], case, row["engine"], int(row["grid_points"])].append(row)
+        groups[row["output"], case, row["engine"]].append(row)
     results = []
-    for (output, case, engine, points), group in sorted(groups.items()):
-        result = dict(output=output, case=case, engine=engine, grid_points=points, trials=len(group))
+    for (output, case, engine), group in sorted(groups.items()):
+        result = dict(
+            output=output,
+            case=case,
+            engine=engine,
+            grid_points=round(float(np.median([float(r["grid_points"]) for r in group])), 10),
+            trials=len(group),
+        )
         for metric in (
-            "samples", "duration_s", "compute_ms", "preprocessing_ms", "solving_ms",
-            "postprocessing_ms", "parameterization_ms", "construction_ms",
+            "samples",
+            "duration_s",
+            "compute_ms",
+            "preprocessing_ms",
+            "solving_ms",
+            "postprocessing_ms",
+            "parameterization_ms",
+            "construction_ms",
         ):
             p10, median, p90 = np.percentile([float(r[metric]) for r in group], [10, 50, 90])
             result[metric] = round(float(median), 10)
@@ -52,7 +69,7 @@ def aggregate(rows, per_path):
     return results
 
 
-def chart(output, pooled, by_path, target):
+def chart(output, pooled, by_path, quintic_pooled, quintic_by_path, target):
     from matplotlib.figure import Figure
     from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
 
@@ -61,111 +78,107 @@ def chart(output, pooled, by_path, target):
     fig.text(
         0.071,
         0.905,
-        "One continuous move per solve    •    30% → 100% → 30% joint limits    •    Position samples every 2 ms",
-        size=12,
+        "Constant joint limits (±π rad/s, ±15 rad/s², ±200 rad/s³ for TOPPRA3)    •    "
+        "Default auto-proposed grids    •    Position samples every 2 ms",
+        size=11.5,
         color=SUBTLE,
     )
     layout = fig.add_gridspec(
-        2, 12, left=0.075, right=0.969, top=0.78, bottom=0.119, hspace=0.62, wspace=2.0, height_ratios=[1.28, 1]
+        2, 12, left=0.17, right=0.969, top=0.84, bottom=0.11, hspace=0.52, wspace=1.8, height_ratios=[1.25, 1]
     )
-    points = sorted({r["grid_points"] for r in pooled})
-    total = fig.add_subplot(layout[0, :8])
+    total = fig.add_subplot(layout[0, :7])
     motion = fig.add_subplot(layout[0, 8:])
     phases = [fig.add_subplot(layout[1, 3 * i : 3 * i + 3]) for i in range(len(PHASES))]
 
-    def style(axis, title, timing=True):
-        axis.set_title(title, loc="left", pad=13, fontsize=14, color=INK, weight="bold")
+    rows = {r["engine"]: r for r in pooled}
+    for r in quintic_pooled:
+        rows[r["engine"]] = r
+    ordered = [engine for engine in STYLES if engine in rows]
+    y = np.arange(len(ordered))
+    labels = [
+        f"{STYLES[e][0]}\n(n={int(round(rows[e]['grid_points']))})"
+        for e in ordered
+    ]
+
+    def style_log_x(axis, title, show_ylabels, headroom=1.8):
+        axis.set_title(title, loc="left", pad=12, fontsize=13.5, color=INK, weight="bold")
         axis.set_xscale("log")
-        axis.set_xlim(points[0] / 1.07, points[-1] * 1.07)
-        ticks = [points[0]]
-        for p in points[1:-1]:
-            if axis is total or (p / ticks[-1] > 1.36 and points[-1] / p > 1.36):
-                ticks.append(p)
-        if len(points) > 1:
-            ticks.append(points[-1])
-        axis.set_xticks(ticks, [f"{p:g}" for p in ticks])
+        lo, hi = axis.get_xlim()
+        axis.set_xlim(max(lo, 1e-4), hi * headroom)
+        lo, hi = axis.get_xlim()
+        step = (1, 2, 5) if hi / lo < 160 else (1,)
+        values = [k * 10.0**i for i in range(-10, 5) for k in step if lo < k * 10.0**i < hi]
+        if len(values) < 2:
+            values = np.geomspace(lo, hi, 4)[1:-1]
+        axis.xaxis.set_major_locator(FixedLocator(values))
+        axis.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:.8f}".rstrip("0").rstrip(".")))
         axis.xaxis.set_minor_locator(NullLocator())
-        axis.set_xlabel("Grid points", size=11, labelpad=6, color=SUBTLE)
-        if timing:
-            axis.set_yscale("log")
-            lo, hi = axis.get_ylim()
-            step = (1, 2, 5) if hi / lo < 160 else (1,)
-            values = [k * 10.0**i for i in range(-10, 5) for k in step if lo < k * 10.0**i < hi]
-            if len(values) < 2:
-                values = np.geomspace(lo, hi, 5)[1:-1]
-            axis.yaxis.set_major_locator(FixedLocator(values))
-            axis.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:.8f}".rstrip("0").rstrip(".")))
-            axis.yaxis.set_minor_locator(NullLocator())
-        axis.tick_params(colors=SUBTLE, labelsize=10, length=0, pad=6)
+        axis.set_yticks(y, labels if show_ylabels else [""] * len(y))
+        axis.invert_yaxis()
+        axis.tick_params(colors=SUBTLE, labelsize=9.5, length=0, pad=6)
         axis.spines[:].set_visible(False)
         axis.set_axisbelow(True)
-        axis.grid(axis="y", color="#d9e2ec", linewidth=0.9)
-        axis.grid(axis="x", color="#edf1f5", linewidth=0.8)
+        axis.grid(axis="x", color="#d9e2ec", linewidth=0.9)
 
-    def draw_timing(axis, title, metric):
-        for engine, (label, color, marker) in STYLES.items():
-            data = [r for r in pooled if r["engine"] == engine]
-            stem = metric.removesuffix("_ms")
-            axis.fill_between(
-                points,
-                [r[stem + "_p10_ms"] for r in data],
-                [r[stem + "_p90_ms"] for r in data],
-                color=color,
-                alpha=0.13,
-                linewidth=0,
+    def draw_bars(axis, title, metric, show_ylabels, headroom=1.8):
+        stem = metric.removesuffix("_ms")
+        for idx, engine in enumerate(ordered):
+            r = rows[engine]
+            _, color, _ = STYLES[engine]
+            val = max(r[metric], 1e-5)
+            p10 = max(r[stem + "_p10_ms"], 1e-5)
+            p90 = max(r[stem + "_p90_ms"], 1e-5)
+            axis.barh(idx, val, height=0.56, color=color, alpha=0.86)
+            axis.plot([p10, p90], [idx, idx], color=INK, linewidth=1.6, zorder=4)
+            axis.annotate(
+                f"{r[metric]:.3f}",
+                (max(val, p90), idx),
+                xytext=(5, 0),
+                textcoords="offset points",
+                va="center",
+                color=INK,
+                fontsize=9.2,
+                weight="bold" if metric == "compute_ms" else "normal",
             )
-            axis.plot(
-                points,
-                [r[metric] for r in data],
-                label=label,
-                marker=marker,
-                color=color,
-                markeredgecolor="white",
-                markeredgewidth=0.9,
-                linewidth=2.15,
-                markersize=7,
-            )
-        style(axis, title)
+        style_log_x(axis, title, show_ylabels, headroom=headroom)
 
-    draw_timing(total, "Total compute time (ms)", "compute_ms")
-    for axis, phase in zip(phases, PHASES, strict=True):
-        draw_timing(axis, PHASES[phase] + " (ms)", phase)
-    fig.legend(
-        *total.get_legend_handles_labels(),
-        loc="upper left",
-        bbox_to_anchor=(0.065, 0.886),
+    draw_bars(total, "Total compute time (ms)", "compute_ms", show_ylabels=True, headroom=1.6)
+    for i, (axis, phase) in enumerate(zip(phases, PHASES, strict=True)):
+        draw_bars(axis, PHASES[phase] + " (ms)", phase, show_ylabels=(i == 0), headroom=2.2)
+
+    cases = sorted({r["case"] for r in by_path})
+    by_case = {(r["engine"], r["case"]): r["duration_s"] for r in (*by_path, *quintic_by_path)}
+    for case, marker, color in zip(cases, ("s", "D", "o"), ("#4a6176", "#1463b0", "#007765"), strict=True):
+        xs = [by_case[e, case] for e in ordered if (e, case) in by_case]
+        ys = [idx for idx, e in enumerate(ordered) if (e, case) in by_case]
+        motion.scatter(xs, ys, label=case.capitalize(), marker=marker, color=color, s=46, zorder=4)
+    motion.set_title("Trajectory duration (s)", loc="left", pad=12, fontsize=13.5, color=INK, weight="bold")
+    motion.set_yticks(y, [""] * len(y))
+    motion.invert_yaxis()
+    motion.tick_params(colors=SUBTLE, labelsize=9.5, length=0, pad=6)
+    motion.spines[:].set_visible(False)
+    motion.set_axisbelow(True)
+    motion.grid(axis="x", color="#d9e2ec", linewidth=0.9)
+    motion.grid(axis="y", color="#edf1f5", linewidth=0.8)
+    motion.margins(x=0.14)
+    motion.legend(
         frameon=False,
-        ncol=4,
-        fontsize=11.5,
+        loc="lower left",
+        bbox_to_anchor=(0.0, 1.0),
+        ncol=3,
+        fontsize=9.5,
         labelcolor=INK,
-        handlelength=2.5,
-        columnspacing=2.3,
+        columnspacing=1.0,
+        handletextpad=0.3,
     )
-    # Durations agree across engines within the preflight tolerance. Show one curve per move.
-    for case, marker in zip(sorted({r["case"] for r in by_path}), ("s", "D", "o"), strict=True):
-        durations = [
-            np.median([r["duration_s"] for r in by_path if r["case"] == case and r["grid_points"] == p]) for p in points
-        ]
-        motion.plot(points, durations, color=SUBTLE, linewidth=1.9, marker=marker, markersize=5)
-        motion.annotate(
-            case.capitalize(),
-            (points[-1], durations[-1]),
-            xytext=(8, 0),
-            textcoords="offset points",
-            va="center",
-            color=INK,
-            fontsize=10.5,
-            weight="bold",
-        )
-    style(motion, "Trajectory duration (s)", timing=False)
-    motion.set_xlim(right=points[-1] * 2.35)
-    motion.margins(y=0.13)
+    motion.set_title("Trajectory duration (s)", loc="left", pad=28, fontsize=13.5, color=INK, weight="bold")
+
     fig.text(
-        0.075,
+        0.071,
         0.026,
-        "Lines show medians. Shading spans the 10th to 90th percentiles across paths and repeats. "
-        "Solving finds path speeds. Construction builds the trajectory.",
-        fontsize=10.5,
+        "Bars show medians; whiskers span 10th–90th percentiles across paths and repeats. "
+        "n is the median auto-proposed grid size. TOPPRA3 uses QuinticSpline with enforcement on.",
+        fontsize=10.0,
         color=SUBTLE,
     )
     fig.savefig(target, dpi=135)
@@ -189,11 +202,15 @@ def summarize(directory):
 
     pooled = read_summary(directory / "scaling.csv")
     by_path = read_summary(directory / "summary.csv")
-    for output in sorted({r["output"] for r in pooled}):
+    quintic_pooled = [r for r in pooled if r["output"] == "quintic"]
+    quintic_by_path = [r for r in by_path if r["output"] == "quintic"]
+    for output in sorted({r["output"] for r in pooled} - {"quintic"}):
         chart(
             output,
             [r for r in pooled if r["output"] == output],
             [r for r in by_path if r["output"] == output],
+            quintic_pooled,
+            quintic_by_path,
             directory / f"{output}.png",
         )
 

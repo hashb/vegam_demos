@@ -16,6 +16,4 @@ set(PYTHON_VERSION "${Python_VERSION_MAJOR}.${Python_VERSION_MINOR}" CACHE STRIN
 add_subdirectory("${TOPPRA_SOURCE_DIR}/cpp" toppra EXCLUDE_FROM_ALL)
 # Isolate the two builds instead of writing into the Python source trees.
 set_target_properties(toppra_int PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-pybind11_add_module(ur5e_constraints constraints.cpp)
-target_link_libraries(ur5e_constraints PRIVATE toppra)
-add_dependencies(ur5e_constraints toppra_int)
+add_custom_target(ur5e_toppra ALL DEPENDS toppra_int)

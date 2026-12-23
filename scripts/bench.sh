@@ -91,7 +91,7 @@ export_source() {
 }
 
 vegam_src_arg="${VEGAM_SOURCE_DIR:-../vegam}"
-vegam_rev=6eaf7eaa51fb54a71ab8d612c825c925afa00ef8  # v0.0.4
+vegam_rev=1105c0a0d19cb47e9ba73779273edd74e67ff7f9  # v0.0.5
 stock_rev=7a7bbcaa1a47c324964d4f013a1e21642edc9eac
 patched_rev=125d6fcca23a46d68b2a3cbb16f407325c8a5f38
 vamp_rev=7a5052da0565ac17825af217ea82978ad46b28f6
@@ -163,7 +163,7 @@ fi
 
 ur5e_args=()
 if [[ "$is_quick" == 1 ]]; then
-  ur5e_args=(--warmups 0 --reps 1 --grid-points 41 81)
+  ur5e_args=(--warmups 0 --reps 1)
 fi
 ur5e_results="$results/ur5e"
 if [[ "$publish" == 1 && "$is_quick" == 0 ]]; then
