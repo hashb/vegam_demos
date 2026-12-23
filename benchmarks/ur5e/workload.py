@@ -1,4 +1,4 @@
-"""Fixed, continuous UR5e transfers and a shared joint-limit schedule."""
+"""Fixed, continuous UR5e transfers and shared constant joint limits."""
 
 import numpy as np
 
@@ -12,6 +12,7 @@ CASES = {
 KNOTS = np.linspace(0, 1, 41)
 VELOCITY = np.pi  # rad/s
 ACCELERATION = 15.0  # rad/s²
+JERK = 200.0  # rad/s³
 CYCLE = 0.002  # seconds
 
 
@@ -39,21 +40,6 @@ def waypoints(case):
     depart = vertical(end, 0.15 * 4 * last)
     transfer = (2 * (first - last))[:, None]
     return approach + transfer * (depart[0] - approach[-1]) + (depart - depart[0])
-
-
-def scale(s):
-    t = np.clip((np.minimum(s, 1 - s) - 0.2) / 0.1, 0, 1)
-    return 0.3 + 0.7 * t**2 * (3 - 2 * t)
-
-
-def coefficients(path, grid):
-    """Divide both joint inequalities by the local scale before interpolation."""
-    fraction = scale(grid)[:, None]
-    a = path(grid, 1) / fraction
-    b = path(grid, 2) / fraction
-    # x = (ds/dt)^2. The most restrictive joint gives the upper bound.
-    xmax = (VELOCITY / np.max(np.abs(a), axis=1)) ** 2
-    return a, b, xmax
 
 
 def sample_times(duration):
