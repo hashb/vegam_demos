@@ -23,12 +23,13 @@ published M4 Max data stays untouched. Timings will vary by machine.
 | `make bench` | Full suite with the published settings | `results/` |
 | `make bench-quick` | One trial per case, two UR5e grids and smaller input sets | `quick/` |
 | `make bench-ur5e` | Only the full four-engine comparison, skipping VAMP | `results/ur5e/` |
-| `make bench-plots` | Redraw all seven plots from the published CSVs | `plots/` |
+| `make bench-constraints` | Only the [constraint comparison](constraints/) of two vegam versions, not part of `make bench` | `results/constraints/` |
+| `make bench-plots` | Redraw all eleven plots from the published CSVs | `plots/` |
 
 On a system with Bash, **redrawing plots** requires only Make and [uv](https://docs.astral.sh/uv/).
 **Collecting timings** also needs Git, curl, tar, CMake, a C++17 compiler,
 and network access (or local checkouts of [vegam](https://github.com/hashb/vegam) and TOPPRA).
-Without Make, run `bash scripts/bench.sh` with `all`, `quick`, `ur5e` or `plots`.
+Without Make, run `bash scripts/bench.sh` with `all`, `quick`, `ur5e`, `constraints` or `plots`.
 
 The [script](../scripts/bench.sh) exports the pinned commits from sibling
 Git repositories `../vegam` and `../toppra` when available. Set
@@ -70,6 +71,10 @@ Start with the **[UR5e comparison](ur5e/)** for matched cubic and constant-accel
 trajectories across vegam, TOPPRA Python and two TOPPRA C++ builds.
 The five studies below isolate different questions. All links show measured
 results from the same Apple M4 Max.
+
+The **[constraint comparison](constraints/)** measures how planning time grows as all 11
+built-in constraints are added one by one, for two versions of vegam and four path
+lengths. It was recorded on a different machine, a Linux server.
 
 | Study | Question | Results |
 |---|---|---|

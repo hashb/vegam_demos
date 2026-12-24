@@ -14,7 +14,7 @@ const presets = [$('preset'), $('studyPreset')].filter(Boolean);
 const activePreset = () => $('preset')?.value || 'default';
 const isConservative = () => activePreset() === 'conservative';
 const studyRoot = () => isConservative() ? 'results/m4-max/conservative' : 'results/m4-max';
-const studyLinks = [...document.querySelectorAll('.studies a')].map(el => ({
+const studyLinks = [...document.querySelectorAll('.studies a[href^="results/"]')].map(el => ({
   el,
   study: el.getAttribute('href').split('/')[2],
 }));

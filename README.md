@@ -19,7 +19,7 @@ to replay a UR5e transfer, inspect joint jerk and explore timing by grid size.
 The [UR5e benchmark](benchmarks/ur5e/) compares vegam, TOPPRA Python and
 two TOPPRA C++ builds from path construction through 2 ms position sampling.
 Run [`make bench`](benchmarks/#reproduce) to measure all six workloads locally,
-or `make bench-plots` to redraw all seven plots from
+or `make bench-plots` to redraw all eleven plots from
 the published CSVs with just Make and [uv](https://docs.astral.sh/uv/).
 
 [Open the TOPP fuzzing suite](https://demos.vegam.fyi/fuzz/)

@@ -5,8 +5,8 @@ cd "$(dirname "$0")/.."
 mode=${1:-all}
 shift || true
 case "$mode" in
-  all|quick|ur5e|plots|both|both-quick) ;;
-  *) echo "Usage: bash scripts/bench.sh [all|quick|ur5e|plots|both|both-quick] [--preset default|conservative|both] [--publish]" >&2; exit 2 ;;
+  all|quick|ur5e|constraints|plots|both|both-quick) ;;
+  *) echo "Usage: bash scripts/bench.sh [all|quick|ur5e|constraints|plots|both|both-quick] [--preset default|conservative|both] [--publish]" >&2; exit 2 ;;
 esac
 
 preset="default"
@@ -58,6 +58,9 @@ if [[ "$mode" == plots ]]; then
   mkdir -p "$results/ur5e"
   cp benchmarks/ur5e/results/m4-max/{summary,scaling}.csv "$results/ur5e/"
   python benchmarks/ur5e/report.py "$results/ur5e"
+  mkdir -p "$results/constraints"
+  cp benchmarks/constraints/results/{summary,paths}.csv "$results/constraints/"
+  python benchmarks/constraints/constraint_plots.py "$results/constraints"
   for study in "${studies[@]}"; do
     mkdir -p "$results/$study"
     cp "benchmarks/results/m4-max/$study/summary.csv" "$results/$study/"
@@ -91,6 +94,35 @@ export_source() {
 }
 
 vegam_src_arg="${VEGAM_SOURCE_DIR:-../vegam}"
+
+# The constraint benchmark compares two vegam versions and needs nothing else.
+if [[ "$mode" == constraints ]]; then
+  before_rev=f110d38720765f9397224be503a6e3af191062ac  # main
+  after_rev=a5ec91b16e90afe71fd0d272056536c948a02de9  # https://github.com/hashb/vegam/pull/58
+  uv pip install ninja==1.13.2
+  for rev in "$before_rev" "$after_rev"; do
+    export_source "$vegam_src_arg" https://github.com/hashb/vegam.git "$rev" "$work/src/$rev"
+  done
+  bash "$work/src/$before_rev/tools/install_eigen.sh" "$work/eigen" 3.4.0 > "$work/eigen.log" || {
+    tail -20 "$work/eigen.log" >&2
+    exit 1
+  }
+  for rev in "$before_rev" "$after_rev"; do
+    cmake -S benchmarks/constraints -B "$work/constraints-$rev" -GNinja -DCMAKE_BUILD_TYPE=Release \
+      -DVEGAM_SOURCE_DIR="$work/src/$rev"
+    cmake --build "$work/constraints-$rev"
+  done
+  if [[ "$publish" == 1 ]]; then
+    results="$PWD/benchmarks/constraints/results"
+  else
+    results="$results/constraints"
+  fi
+  python benchmarks/constraints/run.py --before "$work/constraints-$before_rev/constraint_scaling" \
+    --after "$work/constraints-$after_rev/constraint_scaling" --directory "$results"
+  echo "Benchmark reports: $results"
+  exit 0
+fi
+
 vegam_rev=1105c0a0d19cb47e9ba73779273edd74e67ff7f9  # v0.0.5
 stock_rev=7a7bbcaa1a47c324964d4f013a1e21642edc9eac
 patched_rev=125d6fcca23a46d68b2a3cbb16f407325c8a5f38

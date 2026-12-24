@@ -1,4 +1,4 @@
-.PHONY: bench bench-quick bench-both bench-both-quick bench-ur5e bench-plots promo fuzz fuzz-quick fuzz-both fuzz-both-quick fuzz-plots fuzz-1m fuzz-1m-quick fuzz-1m-both fuzz-1m-both-quick fuzz-1m-plots fuzz-all-both fuzz-serve fuzz-case
+.PHONY: bench bench-quick bench-both bench-both-quick bench-ur5e bench-constraints bench-plots promo fuzz fuzz-quick fuzz-both fuzz-both-quick fuzz-plots fuzz-1m fuzz-1m-quick fuzz-1m-both fuzz-1m-both-quick fuzz-1m-plots fuzz-all-both fuzz-serve fuzz-case
 
 PUBLISH_FLAG := $(if $(filter 1 true yes,$(PUBLISH)),--publish,)
 
@@ -16,6 +16,9 @@ bench-both-quick:
 
 bench-ur5e:
 	bash scripts/bench.sh ur5e $(PUBLISH_FLAG)
+
+bench-constraints:
+	bash scripts/bench.sh constraints $(PUBLISH_FLAG)
 
 bench-plots:
 	bash scripts/bench.sh plots
