@@ -1,7 +1,8 @@
 // UR5e dynamics with a 5 kg payload, and the motion of its tool point in world axes.
 //
 // The numbers are from ur5e.urdf in the vegam examples, flattened from the
-// Universal Robots ROS 2 description (BSD 3-Clause, see ../NOTICE).
+// Universal Robots ROS 2 description (BSD 3-Clause, see ../NOTICE). A URDF has no motors, so
+// their inertia is from the joint configuration of the UR simulator (URSim 5.26.3).
 #pragma once
 #include <Eigen/Geometry>
 #include <array>
@@ -79,9 +80,17 @@ class Ur5e {
     return (Eigen::VectorXd(kDof) << 150, 150, 150, 28, 28, 28).finished();
   }
 
+  // Inertia of each motor seen at the joint (kg m^2): rotor inertia times the gear ratio squared.
+  static Eigen::VectorXd motorInertia() {
+    constexpr double kGearRatio = 101, kLarge = 1.8774e-4, kSmall = 2.0767e-5;
+    return kGearRatio * kGearRatio *
+           (Eigen::VectorXd(kDof) << kLarge, kLarge, kLarge, kSmall, kSmall, kSmall).finished();
+  }
+
+  // Joint torque that moves the links, the payload and the motors, without friction.
   Eigen::VectorXd torque(const Eigen::VectorXd& q, const Eigen::VectorXd& qd,
                          const Eigen::VectorXd& qdd) const {
-    return m_model.inverseDynamics(q, qd, qdd);
+    return m_model.inverseDynamics(q, qd, qdd) + m_motorInertia.cwiseProduct(qdd);
   }
 
   // Velocity, acceleration (Order 2) and jerk (Order 3) of the tool point. Derivatives above
@@ -121,6 +130,7 @@ class Ur5e {
 
  private:
   vegam_ext::RobotModel m_model;
+  Eigen::VectorXd m_motorInertia = motorInertia();
   std::array<vegam_ext::Transform, kDof> m_origin;
 };
 

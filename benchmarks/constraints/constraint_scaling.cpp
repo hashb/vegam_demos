@@ -5,6 +5,7 @@
 //                              example "medium 3 11 on": length, path, constraints, enforcement
 //   constraint_scaling check   duration, model calls and worst limit ratio of every case
 //   constraint_scaling paths   joint positions along every path
+//   constraint_scaling motions planned motions every 2 ms, for the cases read as in time
 #include <algorithm>
 #include <chrono>
 #include <iomanip>
@@ -216,6 +217,37 @@ void writePaths(const Paths& paths) {
   }
 }
 
+// Position, velocity, acceleration, jerk and model torque at the control rate of the robot.
+void writeMotions(const Paths& paths) {
+  constexpr double kPeriod = 0.002;  // s
+  std::cout << "length,path,constraints,enforcement,t";
+  for (const char* name : {"q", "qd", "qdd", "qddd", "tau"})
+    for (int j = 1; j <= 6; ++j) std::cout << ',' << name << j;
+  std::cout << '\n';
+  std::string length, enforcement;
+  std::size_t path;
+  int count;
+  while (std::cin >> length >> path >> count >> enforcement) {
+    double elapsed_ms;
+    const PlanResult result =
+        planCase(paths.at(length).at(path), count, enforcement == "on", elapsed_ms);
+    const Parameterizer& motion = *result.trajectory;
+    const auto steps = static_cast<Eigen::Index>(std::ceil(motion.duration() / kPeriod - 1e-9));
+    Vector times(steps + 1);
+    for (Eigen::Index i = 0; i <= steps; ++i)
+      times[i] = std::min(static_cast<double>(i) * kPeriod, motion.duration());
+    const Vectors q = motion.eval(times, 0), qd = motion.eval(times, 1),
+                  qdd = motion.eval(times, 2), qddd = motion.eval(times, 3);
+    for (std::size_t i = 0; i < q.size(); ++i) {
+      std::cout << length << ',' << path << ',' << count << ',' << enforcement << ','
+                << static_cast<double>(i) * kPeriod;
+      for (const Vector& values : {q[i], qd[i], qdd[i], qddd[i], torque(q[i], qd[i], qdd[i])})
+        for (const double v : values) std::cout << ',' << v;
+      std::cout << '\n';
+    }
+  }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -229,8 +261,10 @@ int main(int argc, char** argv) {
     checkCases(paths);
   } else if (mode == "paths") {
     writePaths(paths);
+  } else if (mode == "motions") {
+    writeMotions(paths);
   } else {
-    std::cerr << "Usage: constraint_scaling time|check|paths\n";
+    std::cerr << "Usage: constraint_scaling time|check|paths|motions\n";
     return 2;
   }
 }

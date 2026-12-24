@@ -82,6 +82,10 @@ Torques come from the [inverse dynamics](../../ext/robot_model.hpp) of the demos
 the tool motion from a [closed-form recursion](ur5e_model.hpp), both plain C++. A slower
 robot model would raise the times of the torque and tool constraints.
 
+The torques include the inertia of the motors, which a URDF leaves out: 1.92 kg m² at
+joints 1 to 3 and 0.21 kg m² at the wrists. They do not include friction. The recorded results
+above are from before the motors were added.
+
 ## What is timed
 
 The timer covers one call to `plan()` with `fastPlanOptions()`, including the choice of the
