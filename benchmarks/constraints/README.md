@@ -100,6 +100,14 @@ The recorded run used one core of a cloud server with an Intel Xeon at 2.1 GHz, 
 GCC 13.3, Eigen 3.4.0 and Release builds. Its times cannot be compared with those of the
 other benchmarks, which were recorded on an Apple M4 Max.
 
+## Stepped limits option
+
+Pass `--stepped` (or `STEPPED=1`) to scale every limit except `JointTorque` to 30% on the
+first and last thirds of each path (`[0, 1/3)` and `[2/3, 1]`) and 100% on the middle third
+(`[1/3, 2/3)`). `JointTorque` stays constant so the same 16 UR5e paths remain feasible.
+`--stepped` is supported by `constraint_scaling`, [run.py](run.py),
+[constraint_plots.py](constraint_plots.py), and `scripts/bench.sh constraints`.
+
 ## Reproduce
 
 From the demos repository root, with the [prerequisites](../#reproduce) installed, run
@@ -109,7 +117,10 @@ make bench-constraints
 ```
 
 This builds both versions and writes the CSVs and plots to `build/bench/results/constraints/`
-in about five minutes. TOPPRA is not needed. Add `PUBLISH=1` to replace the recorded results in
-this folder, and change `before_rev` and `after_rev` in the
-[build script](../../scripts/bench.sh) and the labels in [constraint_plots.py](constraint_plots.py) to compare
-other versions. `make bench-plots` redraws the plots from the CSVs.
+in about five minutes. TOPPRA is not needed. Run `make bench-constraints-stepped` (or
+`make bench-constraints STEPPED=1`) to run the stepped-limits variant into
+`build/bench/results/constraints-stepped/`. Add `PUBLISH=1` to replace the recorded results in
+this folder (or `results/stepped/` when `STEPPED=1`), and override `BEFORE_REV`/`AFTER_REV` (or
+change `before_rev` and `after_rev` in the [build script](../../scripts/bench.sh) and the labels
+in [constraint_plots.py](constraint_plots.py)) to compare other versions. `make bench-plots`
+redraws the plots from the CSVs.

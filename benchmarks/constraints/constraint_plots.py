@@ -88,7 +88,7 @@ def style(axis, title, x_label):
     axis.set_axisbelow(True)
 
 
-def plot(length, rows, positions, target):
+def plot(length, rows, positions, target, stepped=False):
     """One figure for the slowest path of a length. `rows` and `positions` are of that path only."""
     from matplotlib.figure import Figure
 
@@ -100,15 +100,17 @@ def plot(length, rows, positions, target):
     s = np.array([float(row["s"]) for row in positions])
     waypoint = np.array([row["waypoint"] == "1" for row in positions])
     travel = np.linalg.norm(np.diff(q, axis=0), axis=1).sum()
+    title_suffix = " (stepped limits)" if stepped else ""
+    subtitle_tail = "Stepped 30/100/30% (torque constant)" if stepped else "Each row keeps every constraint above it"
     figure.text(
-        0.035, 0.96, f"{LENGTHS[length]} path: planning time as each constraint is added", size=21, weight="bold",
-        color=INK,
+        0.035, 0.96, f"{LENGTHS[length]} path{title_suffix}: planning time as each constraint is added", size=21,
+        weight="bold", color=INK,
     )  # fmt: skip
     figure.text(
         0.035,
         0.935,
         f"UR5e with a 5 kg payload    •    {waypoint.sum()} waypoints, {travel:.2g} rad of joint travel    •    "
-        "Slowest of four paths    •    Automatic grid    •    Each row keeps every constraint above it",
+        f"Slowest of four paths    •    Automatic grid    •    {subtitle_tail}",
         size=11.5,
         color=MUTED,
     )
@@ -136,7 +138,17 @@ def plot(length, rows, positions, target):
     )  # fmt: skip
 
     axis = figure.add_subplot(layout[1, :])
-    style(axis, "Joint positions along the path (rad)", "Path position (0 to 1, dots mark the waypoints)")
+    x_label = (
+        "Path position (0 to 1, dots mark the waypoints; shaded outer thirds use 30% limits except torque)"
+        if stepped
+        else "Path position (0 to 1, dots mark the waypoints)"
+    )
+    style(axis, "Joint positions along the path (rad)", x_label)
+    if stepped:
+        for lo, hi in ((0.0, 1.0 / 3.0), (2.0 / 3.0, 1.0)):
+            axis.axvspan(lo, hi, color="#e1e9f0", alpha=0.45, zorder=0)
+        for boundary in (1.0 / 3.0, 2.0 / 3.0):
+            axis.axvline(boundary, color="#b7c6d4", linestyle="--", linewidth=1, zorder=1)
     for values, (joint, color) in zip(q.T, JOINTS.items(), strict=True):
         axis.plot(s, values, color=color, linewidth=2, label=joint)
         axis.plot(s[waypoint], values[waypoint], "o", color=color, ms=6, markeredgecolor="white", markeredgewidth=0.8)
@@ -149,15 +161,17 @@ def plot(length, rows, positions, target):
     figure.savefig(target, dpi=120)
 
 
-def plot_all(directory):
+def plot_all(directory, stepped=False):
     summary = read_csv(directory / "summary.csv")
     positions = read_csv(directory / "paths.csv")
     for length, path in slowest_paths(summary).items():
         rows = [r for r in summary if (r["length"], r["path"]) == (length, path)]
-        plot(length, rows, [r for r in positions if r["length"] == length], directory / f"{length}.png")
+        plot(length, rows, [r for r in positions if r["length"] == length], directory / f"{length}.png", stepped)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    plot_all(parser.parse_args().directory)
+    parser.add_argument("--stepped", action="store_true", help="annotate plots for stepped 30/100/30%% limits")
+    args = parser.parse_args()
+    plot_all(args.directory, stepped=args.stepped)

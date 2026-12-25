@@ -24,6 +24,7 @@ published M4 Max data stays untouched. Timings will vary by machine.
 | `make bench-quick` | One trial per case, two UR5e grids and smaller input sets | `quick/` |
 | `make bench-ur5e` | Only the full four-engine comparison, skipping VAMP | `results/ur5e/` |
 | `make bench-constraints` | Only the [constraint comparison](constraints/) of two vegam versions, not part of `make bench` | `results/constraints/` |
+| `make bench-constraints-stepped` | Same [constraint comparison](constraints/#stepped-limits-option) with 30/100/30% stepped limits (torque constant) | `results/constraints-stepped/` |
 | `make bench-plots` | Redraw all eleven plots from the published CSVs | `plots/` |
 
 On a system with Bash, **redrawing plots** requires only Make and [uv](https://docs.astral.sh/uv/).

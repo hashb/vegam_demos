@@ -6,11 +6,12 @@ mode=${1:-all}
 shift || true
 case "$mode" in
   all|quick|ur5e|constraints|plots|both|both-quick) ;;
-  *) echo "Usage: bash scripts/bench.sh [all|quick|ur5e|constraints|plots|both|both-quick] [--preset default|conservative|both] [--publish]" >&2; exit 2 ;;
+  *) echo "Usage: bash scripts/bench.sh [all|quick|ur5e|constraints|plots|both|both-quick] [--preset default|conservative|both] [--stepped] [--publish]" >&2; exit 2 ;;
 esac
 
 preset="default"
 publish=0
+stepped=0
 if [[ "$mode" == both || "$mode" == both-quick ]]; then
   preset="both"
 fi
@@ -19,6 +20,10 @@ while [[ $# -gt 0 ]]; do
     --preset)
       preset="${2:-}"
       shift 2
+      ;;
+    --stepped)
+      stepped=1
+      shift
       ;;
     --publish)
       publish=1
@@ -34,6 +39,10 @@ case "$preset" in
   default|conservative|both) ;;
   *) echo "Invalid --preset '$preset' (expected default, conservative, or both)." >&2; exit 2 ;;
 esac
+if [[ "$stepped" == 1 && "$mode" != constraints ]]; then
+  echo "--stepped is only supported with the constraints mode." >&2
+  exit 2
+fi
 
 work="$PWD/build/bench"
 results="$work/results"
@@ -97,8 +106,8 @@ vegam_src_arg="${VEGAM_SOURCE_DIR:-../vegam}"
 
 # The constraint benchmark compares two vegam versions and needs nothing else.
 if [[ "$mode" == constraints ]]; then
-  before_rev=f110d38720765f9397224be503a6e3af191062ac  # main
-  after_rev=a5ec91b16e90afe71fd0d272056536c948a02de9  # https://github.com/hashb/vegam/pull/58
+  before_rev=${BEFORE_REV:-f110d38720765f9397224be503a6e3af191062ac}  # main
+  after_rev=${AFTER_REV:-a5ec91b16e90afe71fd0d272056536c948a02de9}  # https://github.com/hashb/vegam/pull/58
   uv pip install ninja==1.13.2
   for rev in "$before_rev" "$after_rev"; do
     export_source "$vegam_src_arg" https://github.com/hashb/vegam.git "$rev" "$work/src/$rev"
@@ -112,13 +121,22 @@ if [[ "$mode" == constraints ]]; then
       -DVEGAM_SOURCE_DIR="$work/src/$rev"
     cmake --build "$work/constraints-$rev"
   done
-  if [[ "$publish" == 1 ]]; then
+  constraint_args=()
+  if [[ "$stepped" == 1 ]]; then
+    constraint_args=(--stepped)
+    if [[ "$publish" == 1 ]]; then
+      results="$PWD/benchmarks/constraints/results/stepped"
+    else
+      results="$results/constraints-stepped"
+    fi
+  elif [[ "$publish" == 1 ]]; then
     results="$PWD/benchmarks/constraints/results"
   else
     results="$results/constraints"
   fi
   python benchmarks/constraints/run.py --before "$work/constraints-$before_rev/constraint_scaling" \
-    --after "$work/constraints-$after_rev/constraint_scaling" --directory "$results"
+    --after "$work/constraints-$after_rev/constraint_scaling" --directory "$results" \
+    "${constraint_args[@]+"${constraint_args[@]}"}"
   echo "Benchmark reports: $results"
   exit 0
 fi

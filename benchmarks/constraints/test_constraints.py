@@ -45,3 +45,57 @@ def test_committed_results(tmp_path):
     plot_all(tmp_path)
     for length in LENGTHS:
         assert (tmp_path / f"{length}.png").read_bytes().startswith(b"\x89PNG")
+
+
+def test_stepped_plots_and_runner_flags(tmp_path, monkeypatch):
+    import run as constraint_run
+
+    summary, positions = read_csv(RESULTS / "summary.csv"), read_csv(RESULTS / "paths.csv")
+    write_csv(tmp_path / "summary.csv", summary)
+    write_csv(tmp_path / "paths.csv", positions)
+    plot_all(tmp_path, stepped=True)
+    for length in LENGTHS:
+        assert (tmp_path / f"{length}.png").read_bytes().startswith(b"\x89PNG")
+
+    seen = []
+
+    class FakeResult:
+        stdout = "length,path,constraints,enforcement,duration_s,calls,worst_ratio\n"
+
+    def fake_run(cmd, **kwargs):
+        seen.append(cmd)
+        return FakeResult()
+
+    monkeypatch.setattr(constraint_run.subprocess, "run", fake_run)
+    binary = tmp_path / "constraint_scaling"
+    constraint_run.read(binary, "check", stepped=False)
+    constraint_run.read(binary, "check", stepped=True)
+    assert seen[0] == [str(binary.resolve()), "check"]
+    assert seen[1] == [str(binary.resolve()), "--stepped", "check"]
+
+    popen_cmds = []
+
+    class FakeStdin:
+        def write(self, _):
+            pass
+
+        def close(self):
+            pass
+
+    class FakeStdout:
+        def readline(self):
+            return "1.25\n"
+
+    class FakeProc:
+        def __init__(self, cmd, **kwargs):
+            popen_cmds.append(cmd)
+            self.stdin = FakeStdin()
+            self.stdout = FakeStdout()
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(constraint_run.subprocess, "Popen", FakeProc)
+    cases = [{"length": "short", "path": "0", "constraints": "1", "enforcement": "on"}]
+    constraint_run.measure({"before": binary, "after": binary}, cases, reps=1, stepped=True)
+    assert popen_cmds == [[str(binary.resolve()), "--stepped", "time"]] * 2
