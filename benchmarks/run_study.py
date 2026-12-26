@@ -31,9 +31,9 @@ def main():
         cmd.add_argument("--warmups", type=int, default=1)
         cmd.add_argument(
             "--preset",
-            choices=("default", "conservative"),
-            default="default",
-            help="vegam PlanOptions preset to use (default or conservative)",
+            choices=("fast", "strict"),
+            default="fast",
+            help="vegam PlanOptions preset to use (fast or strict)",
         )
         cmd.add_argument("--plot-only", action="store_true", help="Redraw from summary.csv in --directory")
         if name in ("solver_scaling", "waypoint_quality"):

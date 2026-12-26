@@ -38,7 +38,7 @@ def options(parser):
     parser.add_argument("--seed", type=int, default=0)
 
 
-def prepare(wp, kind, value, limits, preset="default"):
+def prepare(wp, kind, value, limits, preset="fast"):
     import vegam
     from vegam import algorithm, constraint
 
@@ -67,7 +67,7 @@ def prepare(wp, kind, value, limits, preset="default"):
 
 
 def run(args):
-    preset = getattr(args, "preset", "default")
+    preset = getattr(args, "preset", "fast")
     rng = np.random.default_rng(args.seed)
     limits = [np.full(DOF, bound) for bound in (VLIM, ALIM, JLIM)]
     check = partial(check_limits, limits=limits, count=args.samples)

@@ -7,11 +7,11 @@ mode=${1:-all}
 shift || true
 case "$mode" in
   all|quick|plots|both|both-quick|1m|1m-quick|1m-plots|1m-both|1m-both-quick|all-both|serve|case) ;;
-  *) echo "Usage: bash scripts/fuzz.sh [all|quick|plots|both|both-quick|1m|1m-quick|1m-plots|1m-both|1m-both-quick|all-both|serve|case] [--preset default|conservative] [--publish]" >&2; exit 2 ;;
+  *) echo "Usage: bash scripts/fuzz.sh [all|quick|plots|both|both-quick|1m|1m-quick|1m-plots|1m-both|1m-both-quick|all-both|serve|case] [--preset fast|strict] [--publish]" >&2; exit 2 ;;
 esac
 
 publish=0
-preset="default"
+preset="fast"
 pass_args=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -30,8 +30,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 case "$preset" in
-  default|conservative) ;;
-  *) echo "Invalid --preset '$preset' (expected default or conservative)." >&2; exit 2 ;;
+  fast|strict) ;;
+  *) echo "Invalid --preset '$preset' (expected fast or strict)." >&2; exit 2 ;;
 esac
 
 export MPLCONFIGDIR="$PWD/build/fuzz/matplotlib" MPLBACKEND=Agg
@@ -72,22 +72,22 @@ build_cpp_fuzzer() {
 python_out_dir() {
   local p=$1 is_quick=${2:-0}
   if [[ "$is_quick" == 1 ]]; then
-    if [[ "$p" == conservative ]]; then echo "$PWD/build/fuzz/quick-conservative"; else echo "$PWD/build/fuzz/quick"; fi
+    if [[ "$p" == strict ]]; then echo "$PWD/build/fuzz/quick-strict"; else echo "$PWD/build/fuzz/quick"; fi
   elif [[ "$publish" == 1 ]]; then
-    if [[ "$p" == conservative ]]; then echo "$PWD/fuzz/results/conservative"; else echo "$PWD/fuzz/results"; fi
+    if [[ "$p" == strict ]]; then echo "$PWD/fuzz/results/strict"; else echo "$PWD/fuzz/results"; fi
   else
-    if [[ "$p" == conservative ]]; then echo "$PWD/build/fuzz/results/conservative"; else echo "$PWD/build/fuzz/results"; fi
+    if [[ "$p" == strict ]]; then echo "$PWD/build/fuzz/results/strict"; else echo "$PWD/build/fuzz/results"; fi
   fi
 }
 
 cpp_out_dir() {
   local p=$1 is_quick=${2:-0}
   if [[ "$is_quick" == 1 ]]; then
-    if [[ "$p" == conservative ]]; then echo "$PWD/build/fuzz/1m-quick-conservative"; else echo "$PWD/build/fuzz/1m-quick"; fi
+    if [[ "$p" == strict ]]; then echo "$PWD/build/fuzz/1m-quick-strict"; else echo "$PWD/build/fuzz/1m-quick"; fi
   elif [[ "$publish" == 1 ]]; then
-    if [[ "$p" == conservative ]]; then echo "$PWD/fuzz/results/extended-1m-conservative"; else echo "$PWD/fuzz/results/extended-1m"; fi
+    if [[ "$p" == strict ]]; then echo "$PWD/fuzz/results/extended-1m-strict"; else echo "$PWD/fuzz/results/extended-1m"; fi
   else
-    if [[ "$p" == conservative ]]; then echo "$PWD/build/fuzz/extended-1m-conservative"; else echo "$PWD/build/fuzz/extended-1m"; fi
+    if [[ "$p" == strict ]]; then echo "$PWD/build/fuzz/extended-1m-strict"; else echo "$PWD/build/fuzz/extended-1m"; fi
   fi
 }
 
@@ -109,8 +109,8 @@ run_cpp_fuzz() {
   local p=$1 total=$2 is_quick=${3:-0}
   local out_dir
   out_dir="$(cpp_out_dir "$p" "$is_quick")"
-  local preset_flag="--default-options"
-  if [[ "$p" == conservative ]]; then preset_flag="--conservative"; fi
+  local preset_flag="--fast"
+  if [[ "$p" == strict ]]; then preset_flag="--strict"; fi
   echo "Running C++ fuzz (preset=$p, total=$total) -> $out_dir"
   local rc=0
   "$PWD/build/fuzz/native/vegam_fuzz_1m" --total "$total" "$preset_flag" --output-dir "$out_dir" || rc=$?
@@ -123,7 +123,7 @@ PY="$(pick_python)"
 case "$mode" in
   plots)
     in_dir="$(python_out_dir "$preset" 0)"
-    if [[ "$publish" == 0 ]]; then in_dir="fuzz/results$([[ "$preset" == conservative ]] && echo /conservative || true)"; fi
+    if [[ "$publish" == 0 ]]; then in_dir="fuzz/results$([[ "$preset" == strict ]] && echo /strict || true)"; fi
     mkdir -p "$PWD/build/fuzz/plots"
     "$PY" fuzz/plot_results.py --input-dir "$in_dir" --output-dir build/fuzz/plots
     ;;
@@ -135,18 +135,18 @@ case "$mode" in
     ;;
   both-quick)
     rc=0
-    run_python_fuzz default 1 || rc=$?
-    run_python_fuzz conservative 1 || rc=$?
+    run_python_fuzz fast 1 || rc=$?
+    run_python_fuzz strict 1 || rc=$?
     exit "$rc"
     ;;
   both)
     rc=0
-    run_python_fuzz default 0 || rc=$?
-    run_python_fuzz conservative 0 || rc=$?
+    run_python_fuzz fast 0 || rc=$?
+    run_python_fuzz strict 0 || rc=$?
     exit "$rc"
     ;;
   1m-plots)
-    in_dir="fuzz/results/extended-1m$([[ "$preset" == conservative ]] && echo -conservative || true)"
+    in_dir="fuzz/results/extended-1m$([[ "$preset" == strict ]] && echo -strict || true)"
     mkdir -p "$PWD/build/fuzz/1m-plots"
     "$PY" fuzz/plot_results.py --input-dir "$in_dir" --output-dir build/fuzz/1m-plots
     ;;
@@ -161,24 +161,24 @@ case "$mode" in
   1m-both-quick)
     build_cpp_fuzzer
     rc=0
-    run_cpp_fuzz default 10000 1 || rc=$?
-    run_cpp_fuzz conservative 10000 1 || rc=$?
+    run_cpp_fuzz fast 10000 1 || rc=$?
+    run_cpp_fuzz strict 10000 1 || rc=$?
     exit "$rc"
     ;;
   1m-both)
     build_cpp_fuzzer
     rc=0
-    run_cpp_fuzz default 1000000 0 || rc=$?
-    run_cpp_fuzz conservative 1000000 0 || rc=$?
+    run_cpp_fuzz fast 1000000 0 || rc=$?
+    run_cpp_fuzz strict 1000000 0 || rc=$?
     exit "$rc"
     ;;
   all-both)
     build_cpp_fuzzer
     rc=0
-    run_python_fuzz default 0 || rc=$?
-    run_python_fuzz conservative 0 || rc=$?
-    run_cpp_fuzz default 1000000 0 || rc=$?
-    run_cpp_fuzz conservative 1000000 0 || rc=$?
+    run_python_fuzz fast 0 || rc=$?
+    run_python_fuzz strict 0 || rc=$?
+    run_cpp_fuzz fast 1000000 0 || rc=$?
+    run_cpp_fuzz strict 1000000 0 || rc=$?
     exit "$rc"
     ;;
   serve)

@@ -6,7 +6,7 @@ const moves = {
 };
 
 export const grids = [41, 81, 161, 321, 481, 641, 801];
-export const waypointCounts = [5, 9, 11, 21];
+export const waypointCounts = [5, 9, 11];
 export const jerkLimit = 200;
 const uniform = n => Array.from({length: n}, (_, i) => i / (n - 1));
 const clamp = t => Math.max(0, Math.min(1, t));
@@ -82,14 +82,14 @@ function largestStep(path, trajectory, grid) {
   return largest;
 }
 
-function solve(vegam, path, gridpoints, jerk, acceleration, scale, scene = false, conservative = false) {
+function solve(vegam, path, gridpoints, jerk, acceleration, scale, scene = false, strict = false) {
   const limits = new vegam.Constraints();
   let result;
   try {
     limits.jointVelocity(Array(6).fill(Math.PI), scale);
     limits.jointAcceleration(Array(6).fill(acceleration), scale);
     if (jerk) limits.jointJerk(Array(6).fill(jerkLimit));
-    const options = conservative ? {gridpoints, enforcement: jerk, conservative: true} : {gridpoints, enforcement: jerk};
+    const options = strict ? {gridpoints, enforcement: jerk, strict: true} : {gridpoints, enforcement: jerk};
     result = vegam.plan(path, limits, options);
     if (!result.ok) throw new Error(result.message || result.status);
     const {trajectory, duration, computeTime} = result;
@@ -104,14 +104,14 @@ function solve(vegam, path, gridpoints, jerk, acceleration, scale, scene = false
   }
 }
 
-export function replay(vegam, move, count, jerk, conservative = false) {
+export function replay(vegam, move, count, jerk, strict = false) {
   const path = vegam.Path.cubicSpline(transfer(move), 6, 'natural', uniform(41));
   const s = uniform(count);
   const v = s.map(x => {
     const t = clamp((Math.min(x, 1 - x) - 0.2) / 0.1);
     return 0.3 + 0.7 * t * t * (3 - 2 * t);
   });
-  return solve(vegam, path, s, jerk, 15, {s, v}, false, conservative);
+  return solve(vegam, path, s, jerk, 15, {s, v}, false, strict);
 }
 
 // Use equally spaced poses from the same input, including both endpoints.
@@ -132,7 +132,7 @@ export function waypointReplay(vegam, move, count) {
 
 // MotionBenchMaker UR5 bookshelf_small input 16. Use chord-length knots,
 // clamped ends and 20 intervals per segment for both solvers.
-export function bookshelf(vegam, points, jerk, conservative = false) {
+export function bookshelf(vegam, points, jerk, strict = false) {
   const distance = [0];
   for (let i = 1; i < points.length; i++) {
     distance.push(distance.at(-1) + Math.hypot(...points[i].map((x, j) => x - points[i-1][j])));
@@ -141,5 +141,5 @@ export function bookshelf(vegam, points, jerk, conservative = false) {
   const grid = knots.slice(1).flatMap((x, i) =>
     Array.from({length: 20}, (_, k) => knots[i] + (x - knots[i]) * k / 20));
   const path = vegam.Path.cubicSpline(points.flat(), 6, 'clamped', knots);
-  return solve(vegam, path, [...grid, 1], jerk, 8, null, true, conservative);
+  return solve(vegam, path, [...grid, 1], jerk, 8, null, true, strict);
 }

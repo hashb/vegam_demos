@@ -132,7 +132,7 @@ def prepare(method, points, limits, dynamics, args):
         return [algorithm.TOPPRA(path, pcs, options=options)]
     if method == "TOPPRA3 + deviation":
         path = vegam.smooth_path(path, args.deviation, grid)
-    preset = getattr(args, "preset", "default")
+    preset = getattr(args, "preset", "fast")
     return [algorithm.TOPPRA3(path, pcs + [vg.JointJerk(j)], options=plan_options(vegam, preset, gridpoints=grid))]
 
 

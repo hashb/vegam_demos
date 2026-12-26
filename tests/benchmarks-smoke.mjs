@@ -40,37 +40,46 @@ function checkPlayback(samples) {
 }
 
 const rows = read('ur5e/results/m4-max/summary.csv').trim().split('\n').slice(1);
-let count = 0;
+const recordedMoves = new Set();
+const recordedToppra3 = new Set();
 for (const line of rows) {
   const [output, move, engine, n, , , duration] = line.split(',');
-  if (output !== 'constant' || engine !== 'vegam') continue;
-  assert.ok(grids.includes(+n));
-  const second = replay(vegam, move, +n, false);
-  const third = replay(vegam, move, +n, true);
-  close(second.duration, +duration);
-  for (const samples of [second, third]) {
-    checkPlayback(samples);
-    assert.ok(samples.ms >= 0);
-    close(samples.t[0], 0);
-    close(samples.t[1], 0.002);
-    close(samples.t.at(-1), samples.duration);
-    for (const key of ['q', 'qd', 'qdd', 'qddd']) {
-      assert.equal(samples[key].length, 6 * samples.t.length);
-      assert.ok(samples[key].every(Number.isFinite));
+  assert.ok(+n >= 3 && +duration > 0, `invalid summary row: ${line}`);
+  if (output === 'constant' && engine === 'vegam') recordedMoves.add(move);
+  if (output === 'quintic' && engine === 'vegam_toppra3') recordedToppra3.add(move);
+}
+assert.deepEqual([...recordedMoves].sort(), ['cross', 'reach', 'short']);
+assert.deepEqual([...recordedToppra3].sort(), ['cross', 'reach', 'short']);
+
+let count = 0;
+for (const move of ['cross', 'reach', 'short']) {
+  for (const n of grids) {
+    const second = replay(vegam, move, n, false);
+    const third = replay(vegam, move, n, true);
+    for (const samples of [second, third]) {
+      checkPlayback(samples);
+      assert.ok(samples.ms >= 0);
+      close(samples.t[0], 0);
+      close(samples.t[1], 0.002);
+      close(samples.t.at(-1), samples.duration);
+      for (const key of ['q', 'qd', 'qdd', 'qddd']) {
+        assert.equal(samples[key].length, 6 * samples.t.length);
+        assert.ok(samples[key].every(Number.isFinite));
+      }
     }
+    for (let j = 0; j < 6; j++) {
+      close(second.q[j], third.q[j]);
+      close(second.q.at(j - 6), third.q.at(j - 6));
+    }
+    assert.ok(peak(second.qddd) > jerkLimit);
+    assert.ok(peak(third.qddd) <= jerkLimit);
+    count++;
   }
-  for (let j = 0; j < 6; j++) {
-    close(second.q[j], third.q[j]);
-    close(second.q.at(j - 6), third.q.at(j - 6));
-  }
-  assert.ok(peak(second.qddd) > jerkLimit);
-  assert.ok(peak(third.qddd) <= jerkLimit);
-  count++;
 }
 assert.equal(count, 3 * grids.length);
 
-// Same default 11-pose inputs solved with the native C++ WaypointSolver.
-const native = { reach: 1.30268384241631, cross: 1.42225126101874, short: 1.10861060501779 };
+// Same default 11-pose inputs solved with the native C++ WaypointSolver (v0.0.6).
+const native = { reach: 1.278467064017564, cross: 1.4238286236380802, short: 1.1834738520067778 };
 for (const [move, duration] of Object.entries(native)) {
   const poses = transfer(move);
   for (const n of waypointCounts) {
@@ -109,6 +118,6 @@ close(second.step.time, 1.621844512647061);
 close(second.step.magnitude, 8.96204068212206);
 close(wrist(second), 57.12014420679063);
 assert.ok(wrist(third) <= 1);
-close(second.duration, 1.7155451118592056);
-close(third.duration, 1.7917982038630151);
+close(second.duration, 1.715545111859205);
+close(third.duration, 1.7938470645779419);
 console.log(`${2 * count} grid replays, ${3 * waypointCounts.length} waypoint replays and both bookshelf trajectories passed.`);

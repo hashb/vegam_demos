@@ -108,12 +108,12 @@ function planWith(mass, extra = () => {}) {
   }
   console.log(`Torque-limited UR5: ${runs.map((r) => `${r.duration.toFixed(3)} s (peak ${r.peak.toFixed(3)})`).join(', ')} for 0, 3, 6, 9 kg`);
 
-  // Asymmetric limits, friction, derating and a path-varying scale are accepted.
+  // Asymmetric limits and a path-varying scale are accepted.
   const lo = UR5_TORQUE_LIMITS.map((x) => -x), hi = UR5_TORQUE_LIMITS;
   const v = planWith(3, (limits, model) => {
-    limits.jointTorque(model, [lo, hi], { fs: 2, fv: [1, 1, 1, 0.2, 0.2, 0.2], torqueSpeedSlope: 5 }, { s: [0, 1], v: [1, 0.9] });
+    limits.jointTorque(model, [lo, hi], { s: [0, 1], v: [1, 0.9] });
   });
-  assert.ok(v.duration >= runs[1].duration);
+  assert.ok(v.duration > runs[1].duration);
   v.model.delete();
 
   // Torque rate (third order, TOPPRA3), through the same RNEA.

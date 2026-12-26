@@ -520,9 +520,9 @@ function filteredSpecimens() {
 
 function datasetNameFromDir(dir) {
   const d = String(dir || '');
-  if (d.includes('extended-1m-conservative')) return 'extended-1m-conservative';
+  if (d.includes('extended-1m-strict')) return 'extended-1m-strict';
   if (d.includes('extended-1m')) return 'extended-1m';
-  if (d.includes('conservative')) return 'standard-conservative';
+  if (d.includes('strict')) return 'standard-strict';
   return 'standard';
 }
 
@@ -1244,20 +1244,20 @@ function updateDatasetLinks(baseDir) {
 
 function resolveDatasetDir(dataset, preset) {
   if (dataset === 'standard' || dataset === 'results') {
-    return preset === 'conservative' ? 'results/conservative' : 'results';
+    return preset === 'strict' ? 'results/strict' : 'results';
   }
-  return preset === 'conservative' ? 'results/extended-1m-conservative' : 'results/extended-1m';
+  return preset === 'strict' ? 'results/extended-1m-strict' : 'results/extended-1m';
 }
 
 function selectedDatasetDir() {
   const dataset = $('datasetSelect')?.value || 'extended-1m';
-  const preset = $('presetSelect')?.value || 'default';
+  const preset = $('presetSelect')?.value || 'fast';
   return resolveDatasetDir(dataset, preset);
 }
 
 async function loadDataset(baseDir, { skipInitialNav = false } = {}) {
   const reqSeq = ++loadSeq;
-  const preset = $('presetSelect')?.value || 'default';
+  const preset = $('presetSelect')?.value || 'fast';
   const dataset = $('datasetSelect')?.value || 'extended-1m';
   currentDatasetDir = baseDir;
   onDemandSpecs.clear();
@@ -1272,9 +1272,9 @@ async function loadDataset(baseDir, { skipInitialNav = false } = {}) {
   ]);
   if (reqSeq !== loadSeq) return;
   if (!sumRes.ok) {
-    if (preset === 'conservative') {
+    if (preset === 'strict') {
       const cmd = dataset === 'standard' ? 'make fuzz-both PUBLISH=1' : 'make fuzz-1m-both PUBLISH=1';
-      throw new Error(`Conservative results (${baseDir}) have not been published yet. Run ${cmd} to generate them.`);
+      throw new Error(`Strict results (${baseDir}) have not been published yet. Run ${cmd} to generate them.`);
     }
     throw new Error(`Failed to load ${baseDir}/summary.json (HTTP ${sumRes.status})`);
   }
@@ -1318,11 +1318,11 @@ async function boot() {
   ]);
   onDemandHealth = health;
   if (!sumRes.ok) {
-    const preset = $('presetSelect')?.value || 'default';
-    if (preset === 'conservative') {
+    const preset = $('presetSelect')?.value || 'fast';
+    if (preset === 'strict') {
       const dataset = $('datasetSelect')?.value || 'extended-1m';
       const cmd = dataset === 'standard' ? 'make fuzz-both PUBLISH=1' : 'make fuzz-1m-both PUBLISH=1';
-      throw new Error(`Conservative results (${initialDir}) have not been published yet. Run ${cmd} to generate them.`);
+      throw new Error(`Strict results (${initialDir}) have not been published yet. Run ${cmd} to generate them.`);
     }
     throw new Error(`Failed to load ${initialDir}/summary.json (HTTP ${sumRes.status})`);
   }

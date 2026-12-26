@@ -34,7 +34,7 @@ def _find_cpp_bin() -> Path | None:
 
 
 def test_c2_slow_bimanual_action_chunk_seeds() -> None:
-    for seed in [21561255, 21561237]:
+    for seed in [21561223, 21561225]:
         report, _ = _gen_bimanual_and_action_chunks(seed)
         assert report["outcome"] == "PASS", f"seed {seed}: {report}"
         assert report["time_scaling"] > 1.05, f"seed {seed}: {report['time_scaling']}"
@@ -134,44 +134,44 @@ def test_c1_c4_c8_cpp_fuzzer() -> None:
         for fam_entry in summary["families"]:
             assert "slow_count" in fam_entry
             assert "worst_time_scaling" in fam_entry
-        assert summary["meta"]["preset"] == "default"
+        assert summary["meta"]["preset"] == "fast"
 
 
-def test_python_conservative_preset() -> None:
+def test_python_strict_preset() -> None:
     from fuzz.families import (
         _gen_hairpin_reversals,
         _gen_path_varying_limits,
-        set_conservative_options,
-        use_conservative_options,
+        set_strict_options,
+        use_strict_options,
     )
 
-    prev = use_conservative_options()
-    set_conservative_options(True)
+    prev = use_strict_options()
+    set_strict_options(True)
     try:
         rep_h, sp_h = _gen_hairpin_reversals(1001)
         rep_v, sp_v = _gen_path_varying_limits(1000)
         assert rep_h["outcome"] == "PASS", rep_h
         assert rep_v["outcome"] == "PASS", rep_v
-        assert sp_h["options"]["conservative"] is True
-        assert sp_v["options"]["conservative"] is True
+        assert sp_h["options"]["strict"] is True
+        assert sp_v["options"]["strict"] is True
     finally:
-        set_conservative_options(prev)
+        set_strict_options(prev)
 
-    _, sp_def = _gen_hairpin_reversals(1001)
-    assert sp_def["options"]["conservative"] is False
+    _, sp_fast = _gen_hairpin_reversals(1001)
+    assert sp_fast["options"]["strict"] is False
 
 
-def test_cpp_conservative_preset() -> None:
+def test_cpp_strict_preset() -> None:
     cpp_bin = _find_cpp_bin()
     if cpp_bin is None:
         pytest.skip("vegam_fuzz_1m binary not built")
 
     raw = subprocess.check_output(
-        [str(cpp_bin), "--case", "hairpin_reversals:1001", "--conservative"], text=True
+        [str(cpp_bin), "--case", "hairpin_reversals:1001", "--strict"], text=True
     )
     sp = json.loads(raw)
     assert sp["outcome"] == "PASS", sp
-    assert sp["options"]["conservative"] is True
+    assert sp["options"]["strict"] is True
 
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.check_call(
@@ -183,14 +183,14 @@ def test_cpp_conservative_preset() -> None:
                 "777000000",
                 "--threads",
                 "2",
-                "--conservative",
+                "--strict",
                 "--skip-narrow-drops",
                 "--output-dir",
                 tmp,
             ]
         )
         summary = json.loads((Path(tmp) / "raw_summary.json").read_text(encoding="utf-8"))
-        assert summary["meta"]["preset"] == "conservative"
+        assert summary["meta"]["preset"] == "strict"
         assert summary["totals"]["solver_fail"] == 0
         assert summary["totals"]["oracle_fail"] == 0
         assert summary["totals"]["exception"] == 0

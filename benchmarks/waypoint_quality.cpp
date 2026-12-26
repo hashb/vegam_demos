@@ -47,13 +47,13 @@ Case generate(int dof, int count, bool smooth) {
   return c;
 }
 
-WaypointResult retime(const Case& c, bench::Timer& timer, bool conservative) {
+WaypointResult retime(const Case& c, bench::Timer& timer, bool strict) {
   auto path = PiecewisePolyPath::cubicSpline(c.poses, Vector::LinSpaced(c.poses.size(), 0, 1),
                                              {BoundaryCond::Clamped, BoundaryCond::Clamped});
   LinearConstraintPtrs limits{std::make_shared<constraint::JointVelocity>(c.v),
                               std::make_shared<constraint::JointAcceleration>(c.a),
                               std::make_shared<constraint::JointJerk>(c.j)};
-  const PlanOptions options = conservative ? conservativePlanOptions() : defaultPlanOptions();
+  const PlanOptions options = strict ? strictPlanOptions() : fastPlanOptions();
   timer.ready = Clock::now();
   auto result = plan(path, limits, options);
   if (!result.ok()) throw std::runtime_error(result.data.message);
@@ -171,19 +171,19 @@ int main(int argc, char** argv) {
   int reps = 3, warmups = 1;
   int pos = 0;
   bool online = false;
-  bool conservative = false;
+  bool strict = false;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg == "--cloud") {
       online = true;
-    } else if (arg == "--conservative") {
-      conservative = true;
-    } else if (arg == "--default") {
-      conservative = false;
+    } else if (arg == "--strict") {
+      strict = true;
+    } else if (arg == "--fast") {
+      strict = false;
     } else if (arg == "--preset" && i + 1 < argc) {
       const std::string val = argv[++i];
-      if (val == "conservative") conservative = true;
-      else if (val == "default") conservative = false;
+      if (val == "strict") strict = true;
+      else if (val == "fast") strict = false;
       else return 2;
     } else if (pos == 0) {
       reps = std::stoi(arg);
@@ -218,7 +218,7 @@ int main(int argc, char** argv) {
       };
       run("TOPPRA3", [&] {
         local(c, "TOPPRA3", reps, warmups,
-              [&](bench::Timer& timer) { return retime(c, timer, conservative); });
+              [&](bench::Timer& timer) { return retime(c, timer, strict); });
       });
       run("WaypointSolver", [&] {
         local(c, "WaypointSolver", reps, warmups, [&](bench::Timer& timer) {

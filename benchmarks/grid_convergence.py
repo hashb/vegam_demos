@@ -32,7 +32,7 @@ def options(parser):
     parser.add_argument("--samples", type=int, default=20001)
 
 
-def prepare(points, limits, density, jerk, preset="default"):
+def prepare(points, limits, density, jerk, preset="fast"):
     import vegam
     from vegam import algorithm, constraint
 
@@ -50,7 +50,7 @@ def prepare(points, limits, density, jerk, preset="default"):
 
 
 def run(args):
-    preset = getattr(args, "preset", "default")
+    preset = getattr(args, "preset", "fast")
     densities = args.gridpoints_per_segment
     if any(d != "auto" and (not d.isdigit() or int(d) < 1) for d in densities):
         raise ValueError("Use positive grid intervals or auto")

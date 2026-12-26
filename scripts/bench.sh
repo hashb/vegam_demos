@@ -6,10 +6,10 @@ mode=${1:-all}
 shift || true
 case "$mode" in
   all|quick|ur5e|constraints|plots|both|both-quick) ;;
-  *) echo "Usage: bash scripts/bench.sh [all|quick|ur5e|constraints|plots|both|both-quick] [--preset default|conservative|both] [--stepped] [--publish]" >&2; exit 2 ;;
+  *) echo "Usage: bash scripts/bench.sh [all|quick|ur5e|constraints|plots|both|both-quick] [--preset fast|strict|both] [--stepped] [--publish]" >&2; exit 2 ;;
 esac
 
-preset="default"
+preset="fast"
 publish=0
 stepped=0
 if [[ "$mode" == both || "$mode" == both-quick ]]; then
@@ -36,8 +36,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 case "$preset" in
-  default|conservative|both) ;;
-  *) echo "Invalid --preset '$preset' (expected default, conservative, or both)." >&2; exit 2 ;;
+  fast|strict|both) ;;
+  *) echo "Invalid --preset '$preset' (expected fast, strict, or both)." >&2; exit 2 ;;
 esac
 if [[ "$stepped" == 1 && "$mode" != constraints ]]; then
   echo "--stepped is only supported with the constraints mode." >&2
@@ -141,17 +141,14 @@ if [[ "$mode" == constraints ]]; then
   exit 0
 fi
 
-vegam_rev=1105c0a0d19cb47e9ba73779273edd74e67ff7f9  # v0.0.5
+vegam_rev=1b3a7ec8b0032c076fc77dbb1e41592ef82f1994  # v0.0.6
 stock_rev=7a7bbcaa1a47c324964d4f013a1e21642edc9eac
 patched_rev=125d6fcca23a46d68b2a3cbb16f407325c8a5f38
 vamp_rev=7a5052da0565ac17825af217ea82978ad46b28f6
 stock="$work/src/$stock_rev"
 patched="$work/src/$patched_rev"
 
-if [[ "${VEGAM_USE_LOCAL:-0}" == 1 ]] || {
-  [[ "$preset" != "default" ]] && [[ -f "$vegam_src_arg/include/vegam/planner.hpp" ]] && \
-    grep -q "conservativePlanOptions" "$vegam_src_arg/include/vegam/planner.hpp"
-}; then
+if [[ "${VEGAM_USE_LOCAL:-0}" == 1 ]]; then
   vegam="$(cd "$vegam_src_arg" && pwd)"
 else
   vegam="$work/src/$vegam_rev"
@@ -224,14 +221,14 @@ python benchmarks/ur5e/run.py --stock "$work/stock" --optimized "$work/patched" 
 
 if [[ "$mode" != ur5e ]]; then
   if [[ "$preset" == both ]]; then
-    presets=(default conservative)
+    presets=(fast strict)
   else
     presets=("$preset")
   fi
   for p in "${presets[@]}"; do
     out_root="$results"
-    if [[ "$p" == conservative ]]; then
-      out_root="$results/conservative"
+    if [[ "$p" == strict ]]; then
+      out_root="$results/strict"
     fi
     for study in "${studies[@]}"; do
       study_args=(--directory "$out_root/$study" --preset "$p")

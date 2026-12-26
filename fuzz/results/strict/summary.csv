@@ -1,0 +1,19 @@
+id,name,cases,passed,expected_reject,solver_fail,oracle_fail,exception,pass_rate_pct,p50_ms,p95_ms,max_ms,worst_v_ratio,worst_a_ratio,worst_j_ratio,worst_aux_ratio,slow_count,worst_time_scaling,wasm_replayable
+hairpin_reversals,Hairpin reversals,600,600,0,0,0,0,100.0,1.5252,6.6812,24.8095,1.000084,1.0001,1.000081,,0,,True
+micro_motions,Micro motions,600,600,0,0,0,0,100.0,0.6169,4.0095,21.1897,0.041634,1.000098,1.000081,,0,,True
+stationary_and_duplicates,Stationary & duplicates,600,600,0,0,0,0,100.0,0.7936,3.5121,9.7215,1.000099,1.000093,1.000059,,0,,True
+singularity_jumps,Singularity IK jumps,600,600,0,0,0,0,100.0,13.4116,48.8811,137.7572,1.000097,1.000099,1.000065,,0,,True
+dense_smooth_knots,Dense smooth knots,300,300,0,0,0,0,100.0,2.4726,22.385,43.046,1.000098,1.000097,1.000042,,0,,True
+limit_overshoot_enforcement,Limit overshoot,600,600,0,0,0,0,100.0,1.3102,5.1765,18.9573,1.000098,1.000082,0.999853,,0,,True
+scaling_and_stiff_ratios,Scaling & stiff ratios,600,600,0,0,0,0,100.0,1.903,4.9361,14.8008,1.000096,1.000091,1.000071,,0,,True
+boundary_acceleration_vibration,Boundary acceleration,600,600,0,0,0,0,100.0,1.9415,4.1136,12.6559,1.000097,1.000098,1.000099,,0,,True
+franka_1khz_cycle_quantize,FR3 1 kHz quantization,600,600,0,0,0,0,100.0,2.9977,7.6763,18.2337,1.000095,1.000072,0.999549,,0,,True
+path_varying_limits,Path-varying limits,600,600,0,0,0,0,100.0,38.648,96.3249,578.4352,1.002065,1.002078,0.999985,,0,,True
+cartesian_tool_and_redundant,Cartesian tool & 7-DOF,120,120,0,0,0,0,100.0,2521.6626,5247.535,6561.3869,1.00008,1.000056,0.999987,1.000097,0,,False
+dynamic_torque_and_rate,Torque & torque rate,240,240,0,0,0,0,100.0,299.3384,569.7251,1068.6834,1.000099,,,1.000084,0,,False
+target_duration_sd,Target duration (SD),600,450,150,0,0,0,100.0,2.0857,4.4846,14.0678,0.869584,0.756087,0.643909,,0,,True
+bimanual_and_action_chunks,Bimanual & action chunks,210,210,0,0,0,0,100.0,68.4239,578.8431,1517.9556,1.000007,1.000044,1.00001,,43,2.45014,True
+position_bounded_blending,Position-bounded blending,600,600,0,0,0,0,100.0,6.6246,18.333,3889.6557,1.000098,1.000092,1.000053,,0,,False
+monotonicity_and_invariance,Metamorphic invariance,600,600,0,0,0,0,100.0,2.8659,5.7344,12.7113,1.0001,1.000087,1.000079,,0,,True
+adversarial_invalid_inputs,Adversarial invalid inputs,600,0,600,0,0,0,100.0,0.0545,0.8829,2.1005,,,,,0,,False
+toppra_vs_toppra3_parity,TOPPRA vs TOPPRA3,600,600,0,0,0,0,100.0,3.7237,8.4535,21.9384,1.000097,1.000096,1.000048,,0,,True

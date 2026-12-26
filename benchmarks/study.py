@@ -121,19 +121,19 @@ def check_limits(solvers, trajectories, limits, count):
     )
 
 
-def plan_options(vegam, preset="default", **kwargs):
-    """Build vegam.PlanOptions for the requested preset ('default' or 'conservative')."""
-    if preset == "conservative":
-        fn = getattr(vegam, "conservative_plan_options", None)
+def plan_options(vegam, preset="fast", **kwargs):
+    """Build vegam.PlanOptions for the requested preset ('fast' or 'strict')."""
+    if preset == "strict":
+        fn = getattr(vegam, "strict_plan_options", None)
         if fn is None:
             raise RuntimeError(
-                "Installed vegam package does not provide conservative_plan_options(). "
-                "Install vegam from a checkout with PR #26+."
+                "Installed vegam package does not provide strict_plan_options(). "
+                "Install vegam v0.0.6 or newer."
             )
         return fn(**kwargs)
-    if preset != "default":
+    if preset != "fast":
         raise ValueError(f"Unknown plan options preset: {preset!r}")
-    fn = getattr(vegam, "default_plan_options", None)
+    fn = getattr(vegam, "fast_plan_options", None)
     if fn is not None:
         return fn(**kwargs)
     return vegam.PlanOptions(**kwargs)

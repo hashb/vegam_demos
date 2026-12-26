@@ -99,11 +99,11 @@ function replayCheck(vegam, label, specBundle, maxReplays, datasetVersion) {
 }
 
 const std = checkDataset('fuzz/results', 5000, 18);
-const stdCons = checkDataset('fuzz/results/conservative', 5000, 18);
+const stdStrict = checkDataset('fuzz/results/strict', 5000, 18);
 const ext = checkDataset('fuzz/results/extended-1m', 1000000, 19);
-const extCons = checkDataset('fuzz/results/extended-1m-conservative', 1000000, 19);
+const extStrict = checkDataset('fuzz/results/extended-1m-strict', 1000000, 19);
 assert.equal(ext.summary.meta.total_cases, 1000000, `Expected exactly 1000000 extended cases`);
-assert.equal(extCons.summary.meta.total_cases, 1000000, `Expected exactly 1000000 extended-conservative cases`);
+assert.equal(extStrict.summary.meta.total_cases, 1000000, `Expected exactly 1000000 extended-strict cases`);
 
 const vegam = await createVegam();
 const rStd = replayCheck(vegam, 'standard', std.specBundle, 20, std.summary.meta.vegam_version);
@@ -111,7 +111,7 @@ const rExt = replayCheck(vegam, 'extended-1m', ext.specBundle, 20, ext.summary.m
 
 console.log(
   `fuzz-smoke passed (wasm v${vegam.version()}): standard (${std.summary.meta.total_cases} cases, ${rStd.replayed} replays/${rStd.okCount} ok), ` +
-  `standard-conservative (${stdCons.summary.meta.total_cases} cases), ` +
+  `standard-strict (${stdStrict.summary.meta.total_cases} cases), ` +
   `extended-1m (${ext.summary.meta.total_cases} cases, ${rExt.replayed} replays/${rExt.okCount} ok), ` +
-  `extended-1m-conservative (${extCons.summary.meta.total_cases} cases).`,
+  `extended-1m-strict (${extStrict.summary.meta.total_cases} cases).`,
 );

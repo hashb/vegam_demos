@@ -110,10 +110,10 @@ def _load_failures(dataset: str) -> list[dict[str, Any]]:
 
 
 def _get_cached_case(ref_info: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-    conservative = bool(
-        ref_info.get("conservative", DATASETS.get(ref_info.get("dataset") or "", {}).get("conservative", False))
+    strict = bool(
+        ref_info.get("strict", DATASETS.get(ref_info.get("dataset") or "", {}).get("strict", False))
     )
-    key = (ref_info["engine"], conservative, ref_info["family"], int(ref_info["seed"]))
+    key = (ref_info["engine"], strict, ref_info["family"], int(ref_info["seed"]))
     with _CACHE_LOCK:
         hit = _CACHE.get(key)
         if hit is not None:

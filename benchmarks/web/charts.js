@@ -1,10 +1,11 @@
-import {grids, jerkLimit} from './motion.js';
+import {jerkLimit} from './motion.js';
 
 const engines = {
-  vegam: ['vegam', 'blue'],
+  vegam: ['vegam (2nd order)', 'blue'],
   toppra_cpp_optimized: ['TOPPRA C++ (patched)', 'teal', 'https://github.com/hashb/toppra/pull/5'],
   toppra_cpp: ['TOPPRA C++', 'purple'],
   toppra_python: ['TOPPRA Python', 'orange'],
+  vegam_toppra3: ['vegam (3rd order, quintic)', 'green'],
 };
 
 function engineLabel([name, , url]) {
@@ -145,16 +146,17 @@ function bars(rows) {
     const [name, color] = engines[row.engine];
     const ratio = baseline / row.compute_ms;
     const text = ratio === 1 ? '1× baseline' : ratio > 1 ? ratio.toFixed(2)+'× faster' : (1/ratio).toFixed(2)+'× slower';
+    const gridNote = `n=${Math.round(row.grid_points)} pts · `;
     return `<div class="bar" style="--color:var(--${color})">
       <div class="row"><span>${engineLabel(engines[row.engine])}</span><strong>${text}</strong></div>
       <div class="track" title="${ratio === 1 ? name : text + ' than baseline TOPPRA Python'}"><i style="width:${100*best/row.compute_ms}%"></i></div>
-      <div class="parts">10th–90th percentile · ${row.compute_p10_ms.toFixed(3)}–${row.compute_p90_ms.toFixed(3)} ms</div></div>`;
+      <div class="parts">${gridNote}10th–90th percentile · ${row.compute_p10_ms.toFixed(3)}–${row.compute_p90_ms.toFixed(3)} ms</div></div>`;
   }).join('');
   $('phases').innerHTML = phases.map(([label, , color]) =>
     `<span style="--color:var(--${color})">${label}</span>`).join('');
   const stock = rows.find(r => r.engine === 'toppra_cpp');
   const construction = stock.output === 'cubic' ? 'fit the cubic spline' : 'construct the constant-acceleration trajectory';
-  $('phaseNote').textContent = `At ${stock.grid_points} points, stock TOPPRA C++ took ${stock.parameterization_ms.toFixed(3)} ms to solve for path speeds and ${stock.construction_ms.toFixed(3)} ms to ${construction}.`;
+  $('phaseNote').textContent = `At ${Math.round(stock.grid_points)} auto-proposed points, stock TOPPRA C++ took ${stock.parameterization_ms.toFixed(3)} ms to solve for path speeds and ${stock.construction_ms.toFixed(3)} ms to ${construction}.`;
   $('stacks').innerHTML = rows.map(row => {
     const total = phases.reduce((sum, [, key]) => sum + row[key], 0);
     const pieces = phases.map(([label, key, color]) => {
@@ -168,45 +170,45 @@ function bars(rows) {
   }).join('');
 }
 
-export function comparison(data, grid) {
+export function comparison(data) {
   const type = $('output').value;
-  const rows = Object.keys(engines).map(engine => data.filter(r => r.output === type && r.engine === engine)
-    .sort((a, b) => a.grid_points - b.grid_points));
-  bars(rows.map(group => group.find(r => r.grid_points === grid)));
-  const [first, last] = [rows[0][0], rows[0].at(-1)];
-  $('tradeText').textContent = `Going from ${first.grid_points} to ${last.grid_points} points shortens the median move by
-    ${((first.duration_s-last.duration_s)*1000).toFixed(1)} ms. Each line connects seven grid sizes. The outlined points mark the selected grid.`;
-  $('tradeTitle').textContent = $('output').selectedOptions[0].text + ' · ' + grid + ' points';
+  const rows = Object.keys(engines)
+    .map(engine => data.find(r => r.engine === engine && r.output === (engine === 'vegam_toppra3' ? 'quintic' : type)))
+    .filter(Boolean);
+  bars(rows);
+  const v2 = rows.find(r => r.engine === 'vegam');
+  const v3 = rows.find(r => r.engine === 'vegam_toppra3');
+  $('tradeText').textContent = v2 && v3
+    ? `Second-order vegam solves in ${v2.compute_ms.toFixed(3)} ms (median duration ${v2.duration_s.toFixed(3)} s); third-order TOPPRA3 enforces ±${jerkLimit} rad/s³ jerk limits in ${v3.compute_ms.toFixed(3)} ms (median duration ${v3.duration_s.toFixed(3)} s).`
+    : 'Each point shows the median compute time and trajectory duration on each library’s default auto-proposed grid.';
+  $('tradeTitle').textContent = $('output').selectedOptions[0].text + ' + TOPPRA3 (quintic)';
   $('engines').innerHTML = Object.values(engines).map(engine =>
     `<span style="--color:var(--${engine[1]})">${engineLabel(engine)}</span>`).join('');
   const plot = $('scatter');
   plot.innerHTML = '<svg></svg>';
   const svg = plot.firstChild;
   const left = 46, right = plot.clientWidth-15, bottom = svg.clientHeight-49, top = 28;
-  const ticks = type === 'cubic' ? [0.1, 0.3, 1, 3, 10, 30, 100, 300] : [0.1, 0.2, 0.5, 1, 2, 5, 8];
-  const x = v => left + (right-left) * Math.log(v/0.08) / Math.log(ticks.at(-1)*1.1/0.08);
-  const y = v => bottom - (bottom-top)*(v-1.77)/0.05;
+  const ticks = [0.1, 0.2, 0.5, 1, 2, 5];
+  const x = v => left + (right-left) * Math.log(v/0.09) / Math.log(ticks.at(-1)*1.2/0.09);
+  const yMin = 1.20, yMax = 1.65;
+  const y = v => bottom - (bottom-top)*(v-yMin)/(yMax-yMin);
   let html = label(0, 12, 'Motion duration (s)', 'start') + label((left+right)/2, bottom+44, 'Compute time (ms) · log scale');
   for (const v of ticks) html += rule(x(v), top, x(v), bottom) + label(x(v), bottom+20, v);
-  for (const v of [1.77, 1.78, 1.79, 1.80, 1.81, 1.82]) html += rule(left, y(v), right, y(v)) + label(left-8, y(v)+4, v.toFixed(2), 'end');
-  const details = r => ` · ${r.grid_points} points · ${r.compute_ms.toFixed(3)} ms compute · ${r.duration_s.toFixed(5)} s motion`;
+  for (const v of [1.20, 1.30, 1.40, 1.50, 1.60]) html += rule(left, y(v), right, y(v)) + label(left-8, y(v)+4, v.toFixed(2), 'end');
+  const details = r => ` · ${Math.round(r.grid_points)} points · ${r.compute_ms.toFixed(3)} ms compute · ${r.duration_s.toFixed(5)} s motion`;
   function inspect(r) {
     $('inspection').innerHTML = engineLabel(engines[r.engine]);
     $('inspection').append(details(r));
   }
-  for (const group of rows) {
-    const color = 'var(--'+engines[group[0].engine][1]+')';
-    html += `<polyline points="${group.map(r => x(r.compute_ms)+','+y(r.duration_s)).join(' ')}" fill="none" stroke="${color}" stroke-width="2"/>`;
-    for (const r of group) {
-      const selected = r.grid_points === grid;
-      html += `<circle cx="${x(r.compute_ms)}" cy="${y(r.duration_s)}" r="${selected ? 5.5 : 4.3}" tabindex="0"
-        aria-label="${engines[r.engine][0]}${details(r)}" fill="${selected ? 'var(--surface)' : color}" stroke="${selected ? color : 'var(--surface)'}" stroke-width="${selected ? 3 : 1.25}"/>`;
-    }
+  for (const r of rows) {
+    const color = 'var(--'+engines[r.engine][1]+')';
+    const cx = x(r.compute_ms), cy = y(r.duration_s);
+    html += `<circle cx="${cx}" cy="${cy}" r="6" tabindex="0"
+      aria-label="${engines[r.engine][0]}${details(r)}" fill="${color}" stroke="var(--surface)" stroke-width="2"/>`;
   }
   svg.innerHTML = html;
-  inspect(rows[0][grids.indexOf(grid)]);
-  const points = rows.flat();
+  if (rows[0]) inspect(rows[0]);
   svg.querySelectorAll('circle').forEach((dot, i) => {
-    dot.onpointerenter = dot.onfocus = dot.onclick = () => inspect(points[i]);
+    dot.onpointerenter = dot.onfocus = dot.onclick = () => inspect(rows[i]);
   });
 }

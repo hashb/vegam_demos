@@ -60,7 +60,7 @@ def prepare(engine, way):
             vegam.constraint.JointAcceleration(ALIM),
             vegam.constraint.JointJerk(JLIM),
         ]
-        solver = vegam.algorithm.TOPPRA3(path, constraints, vegam.default_plan_options())
+        solver = vegam.algorithm.TOPPRA3(path, constraints, vegam.fast_plan_options())
     elif engine == "toppra_python":
         path = toppra.SplineInterpolator(KNOTS, way, bc_type="natural")
         constraints = [

@@ -11,9 +11,9 @@ let solver, samples, view, chart, timings, bookshelfPoints;
 let progress = 0.60, preview = true, playing = false, advance, frame;
 
 const presets = [$('preset'), $('studyPreset')].filter(Boolean);
-const activePreset = () => $('preset')?.value || 'default';
-const isConservative = () => activePreset() === 'conservative';
-const studyRoot = () => isConservative() ? 'results/m4-max/conservative' : 'results/m4-max';
+const activePreset = () => $('preset')?.value || 'fast';
+const isStrict = () => activePreset() === 'strict';
+const studyRoot = () => isStrict() ? 'results/m4-max/strict' : 'results/m4-max';
 const studyLinks = [...document.querySelectorAll('.studies a[href^="results/"]')].map(el => ({
   el,
   study: el.getAttribute('href').split('/')[2],
@@ -125,7 +125,7 @@ function run() {
   try {
     if (waypoint) {
       $('liveNote').textContent = 'Experimental · Waypoint Solver chooses the path between ' + count +
-        ' poses with fixed joint limits of π rad/s, 15 rad/s² and 200 rad/s³. Vertical guides mark arrivals. Capped at 21 waypoints (41 currently fails smoothing on Reach and Short in v0.0.4).';
+        ' poses with fixed joint limits of π rad/s, 15 rad/s² and 200 rad/s³. Vertical guides mark arrivals. Capped at 11 waypoints (21+ currently fails smoothing on Reach and Cross in v0.0.6).';
       worker = new Worker(new URL('./waypoint-worker.js', import.meta.url), {type: 'module'});
       worker.onmessage = ({data}) => {
         worker.terminate();
@@ -138,12 +138,12 @@ function run() {
       return;
     }
     const jerk = $('solver').value === 'TOPPRA3';
-    const conservative = isConservative();
-    const presetNote = conservative ? ' Using conservative PlanOptions.' : '';
+    const strict = isStrict();
+    const presetNote = strict ? ' Using strict PlanOptions.' : '';
     $('liveNote').textContent = (jerk ?
       'TOPPRA3 limits jerk to ±200 rad/s³. Traces sample the trajectory every 2 ms.' :
       'TOPPRA leaves jerk unconstrained. Jerk is estimated from changes in acceleration at 2 ms intervals.') + presetNote;
-    showReplay(replay(solver, move, grids[$('grid').value], jerk, conservative));
+    showReplay(replay(solver, move, grids[$('grid').value], jerk, strict));
   } catch (error) {
     failed(error.message);
   }
@@ -153,8 +153,8 @@ $('move').onchange = $('solver').onchange = waypointSlider.oninput = run;
 function renderJerkComparison() {
   if (!solver || !bookshelfPoints) return;
   try {
-    const conservative = isConservative();
-    jerkComparison(bookshelf(solver, bookshelfPoints, false, conservative), bookshelf(solver, bookshelfPoints, true, conservative));
+    const strict = isStrict();
+    jerkComparison(bookshelf(solver, bookshelfPoints, false, strict), bookshelf(solver, bookshelfPoints, true, strict));
   } catch (error) {
     $('jerkPlot').textContent = 'Unable to run the scene comparison. ' + error.message;
   }
@@ -171,17 +171,17 @@ let sceneLoadSeq = 0;
 function loadSceneSummary() {
   const seq = ++sceneLoadSeq;
   const root = studyRoot();
-  const conservative = isConservative();
+  const strict = isStrict();
   summary(`${root}/scene_retiming/summary.csv`).then(rows => {
     if (seq !== sceneLoadSeq) return;
     const second = rows.filter(r => r.method === 'TOPPRA');
     const medians = second.map(r => r.j_ratio);
-    const label = conservative ? ' (conservative preset)' : '';
+    const label = strict ? ' (strict preset)' : '';
     $('sceneSummary').textContent = `At this sampling density${label}, TOPPRA’s median peak jerk ranged from ${Math.min(...medians).toFixed(1)}× to ${Math.max(...medians).toFixed(1)}× the limit across seven UR5 scene families.`;
   }).catch(() => {
     if (seq !== sceneLoadSeq) return;
-    $('sceneSummary').textContent = conservative ?
-      'Published scene retiming CSV for the conservative preset is not available yet. Run make bench-both PUBLISH=1 to generate it.' :
+    $('sceneSummary').textContent = strict ?
+      'Published scene retiming CSV for the strict preset is not available yet. Run make bench-both PUBLISH=1 to generate it.' :
       'Unable to load scene retiming summary.';
   });
 }
@@ -196,7 +196,7 @@ function setPreset(value) {
 for (const select of presets) select.onchange = () => setPreset(select.value);
 
 function recorded() {
-  if (timings) comparison(timings, grids[$('grid').value]);
+  if (timings) comparison(timings);
 }
 const outputs = [$('output'), $('tradeOutput')];
 function setOutput(value) {
@@ -205,20 +205,17 @@ function setOutput(value) {
 }
 for (const select of outputs) select.onchange = () => setOutput(select.value);
 new ResizeObserver(recorded).observe($('scatter'));
-const sliders = [$('grid'), $('recordGrid')];
+const gridSlider = $('grid');
 function setGrid(value) {
-  for (const slider of sliders) {
-    slider.value = value;
-    slider.style.setProperty('--progress', 100 * value / slider.max + '%');
-    slider.setAttribute('aria-valuetext', grids[value] + ' points');
-    slider.nextElementSibling.value = grids[value];
-  }
-  recorded();
+  gridSlider.value = value;
+  gridSlider.style.setProperty('--progress', 100 * value / gridSlider.max + '%');
+  gridSlider.setAttribute('aria-valuetext', grids[value] + ' points');
+  gridSlider.nextElementSibling.value = grids[value];
   if (!waypointMode()) run();
 }
-for (const slider of sliders) slider.oninput = () => setGrid(slider.value);
+gridSlider.oninput = () => setGrid(gridSlider.value);
 updateStudyLinks();
-setGrid($('grid').value);
+setGrid(gridSlider.value);
 
 summary('ur5e/results/m4-max/scaling.csv').then(rows => {
   timings = rows;

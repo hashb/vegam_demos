@@ -58,29 +58,29 @@ def _make_piecewise_scale(knots_s: list[float], knots_v: list[float]) -> Callabl
     return _scale
 
 
-_USE_CONSERVATIVE: bool = False
+_USE_STRICT: bool = False
 
 
-def set_conservative_options(enabled: bool) -> None:
-    """Select conservative_plan_options() (True) or default_plan_options() (False)."""
-    global _USE_CONSERVATIVE
-    _USE_CONSERVATIVE = bool(enabled)
+def set_strict_options(enabled: bool) -> None:
+    """Select strict_plan_options() (True) or fast_plan_options() (False)."""
+    global _USE_STRICT
+    _USE_STRICT = bool(enabled)
 
 
-def use_conservative_options() -> bool:
-    return _USE_CONSERVATIVE
+def use_strict_options() -> bool:
+    return _USE_STRICT
 
 
 def _make_plan_options(**kwargs: Any) -> Any:
-    if _USE_CONSERVATIVE:
-        fn = getattr(vegam, "conservative_plan_options", None)
+    if _USE_STRICT:
+        fn = getattr(vegam, "strict_plan_options", None)
         if fn is None:
             raise RuntimeError(
-                "Installed vegam package does not provide conservative_plan_options(). "
-                "Install vegam from a checkout with PR #26+."
+                "Installed vegam package does not provide strict_plan_options(). "
+                "Install vegam v0.0.6 or newer."
             )
         return fn(**kwargs)
-    return vegam.default_plan_options(**kwargs)
+    return vegam.fast_plan_options(**kwargs)
 
 
 def _plan_with_preset(path: Any, limits: list[Any], **kwargs: Any) -> Any:
@@ -154,7 +154,7 @@ def _base_specimen(
             "duration": float(spec.target_duration) if spec.target_duration else 0.0,
             "cycle_time": float(spec.cycle_time) if spec.cycle_time else 0.0,
             "enforcement": True,
-            "conservative": bool(_USE_CONSERVATIVE),
+            "strict": bool(_USE_STRICT),
         },
     }
     if report.get("subkind"):

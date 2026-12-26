@@ -107,13 +107,13 @@ def test_plan_options_presets():
     vegam = pytest.importorskip("vegam")
     from study import plan_options
 
-    default_opts = plan_options(vegam, "default")
-    cons_opts = plan_options(vegam, "conservative")
-    assert default_opts is not None
-    assert cons_opts is not None
-    assert cons_opts.enforcement.grid_refinements > default_opts.enforcement.grid_refinements
-    assert cons_opts.enforcement.max_iterations > default_opts.enforcement.max_iterations
-    assert cons_opts.enforcement.samples_per_segment > default_opts.enforcement.samples_per_segment
+    fast_opts = plan_options(vegam, "fast")
+    strict_opts = plan_options(vegam, "strict")
+    assert fast_opts is not None
+    assert strict_opts is not None
+    assert strict_opts.enforcement.grid_refinements > fast_opts.enforcement.grid_refinements
+    assert strict_opts.enforcement.max_iterations > fast_opts.enforcement.max_iterations
+    assert strict_opts.enforcement.samples_per_segment > fast_opts.enforcement.samples_per_segment
     with pytest.raises(ValueError, match="preset"):
         plan_options(vegam, "invalid")
 
@@ -126,7 +126,7 @@ def test_grid_convergence_both_presets():
 
     parser = argparse.ArgumentParser()
     grid_convergence.options(parser)
-    for preset in ("default", "conservative"):
+    for preset in ("fast", "strict"):
         args = parser.parse_args(
             ["--problems", "1", "--gridpoints-per-segment", "5", "--samples", "501"]
         )
