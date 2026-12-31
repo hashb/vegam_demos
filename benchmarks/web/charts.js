@@ -10,6 +10,12 @@ const engines = {
 };
 // The jerk-limited engines have one output each, shown with either parameterizer.
 const ownOutput = {vegam_toppra3: 'quintic', vegam_zuegig: 'waypoints'};
+// The rows of the engine speed section, in one bordered group per order.
+const shortNames = {vegam: 'vegam TOPPRA', vegam_toppra3: 'vegam TOPPRA3', vegam_zuegig: 'vegam zuegig'};
+const rowLabel = ({engine}) => shortNames[engine] ?? engineLabel(engines[engine]);
+const orders = [['second', '2nd order', 'no jerk limit'], ['third', '3rd order', 'limits jerk']];
+const grouped = (rows, draw) => orders.map(([order, name, note], i) => `<div class="order ${order}">
+  <h4><b>${name}</b> ${note}</h4>${rows.filter(row => (row.engine in ownOutput) === (i === 1)).map(draw).join('')}</div>`).join('');
 const points = row => Math.round(row.grid_points) + (row.engine === 'vegam_zuegig' ? ' waypoints' : ' points');
 
 function engineLabel([name, , url]) {
@@ -160,45 +166,44 @@ function violations(checks, {engine, output}) {
 
 function motions(rows, checks) {
   const longest = Math.max(...rows.map(r => r.duration_s));
-  $('motions').innerHTML = rows.map(row => {
-    const [, color] = engines[row.engine];
+  $('motions').innerHTML = grouped(rows, row => {
     const {text, title} = violations(checks, row);
-    return `<div class="bar" style="--color:var(--${color})">
-      <div class="row"><span>${engineLabel(engines[row.engine])}</span><strong>${row.duration_s.toFixed(3)} s</strong></div>
+    return `<div class="bar">
+      <div class="row"><span>${rowLabel(row)}</span><strong>${row.duration_s.toFixed(3)} s</strong></div>
       <div class="track"><i style="width:${100*row.duration_s/longest}%"></i></div>
       <div class="parts${title ? ' over' : ''}" title="${title}">${text}</div></div>`;
-  }).join('');
+  });
 }
 
 function bars(rows) {
   const baseline = rows.find(r => r.engine === 'toppra_python').compute_ms;
   const best = Math.min(...rows.map(r => r.compute_ms));
-  $('bars').innerHTML = rows.map(row => {
-    const [name, color] = engines[row.engine];
+  $('bars').innerHTML = grouped(rows, row => {
+    const [name] = engines[row.engine];
     const ratio = baseline / row.compute_ms;
     const text = ratio === 1 ? '1× baseline' : ratio > 1 ? ratio.toFixed(2)+'× faster' : (1/ratio).toFixed(2)+'× slower';
     const gridNote = points(row) + ' · ';
-    return `<div class="bar" style="--color:var(--${color})">
-      <div class="row"><span>${engineLabel(engines[row.engine])}</span><strong>${text}</strong></div>
+    return `<div class="bar">
+      <div class="row"><span>${rowLabel(row)}</span><strong>${text}</strong></div>
       <div class="track" title="${ratio === 1 ? name : text + ' than baseline TOPPRA Python'}"><i style="width:${100*best/row.compute_ms}%"></i></div>
       <div class="parts">${gridNote}10th–90th percentile · ${row.compute_p10_ms.toFixed(3)}–${row.compute_p90_ms.toFixed(3)} ms</div></div>`;
-  }).join('');
+  });
   $('phases').innerHTML = phases.map(([label, , color]) =>
     `<span style="--color:var(--${color})">${label}</span>`).join('');
   const stock = rows.find(r => r.engine === 'toppra_cpp');
   const construction = stock.output === 'cubic' ? 'fit the cubic spline' : 'construct the constant-acceleration trajectory';
   $('phaseNote').textContent = `At ${Math.round(stock.grid_points)} auto-proposed points, stock TOPPRA C++ took ${stock.parameterization_ms.toFixed(3)} ms to solve for path speeds and ${stock.construction_ms.toFixed(3)} ms to ${construction}.`;
-  $('stacks').innerHTML = rows.map(row => {
+  $('stacks').innerHTML = grouped(rows, row => {
     const total = phases.reduce((sum, [, key]) => sum + row[key], 0);
     const pieces = phases.map(([label, key, color]) => {
       const value = row[key].toFixed(3);
       return `<i title="${label} · ${value} ms" style="--color:var(--${color});width:${100*row[key]/total}%"></i>`;
     });
     return `<div class="bar">
-      <div class="row"><span>${engineLabel(engines[row.engine])}</span><strong>${row.compute_ms.toFixed(3)} ms</strong></div>
+      <div class="row"><span>${rowLabel(row)}</span><strong>${row.compute_ms.toFixed(3)} ms</strong></div>
       <div class="track">${pieces.join('')}</div>
       <div class="parts">${phases.map(([label, key, color]) => `<span style="--color:var(--${color})" title="${label}">${row[key].toFixed(3)} ms</span>`).join('')}</div></div>`;
-  }).join('');
+  });
 }
 
 export function comparison(data, checks) {

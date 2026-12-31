@@ -120,25 +120,33 @@
 
     <section id="speed">
       <h2>Engine speed</h2>
-      <p class="lead">All four second-order engines use TOPPRA with constant joint limits and each library’s default grid, sampling positions every 2 ms. The last two rows limit jerk to ±200 rad/s³: TOPPRA3 times the same path, and zuegig chooses its own motion through 18 of the 41 waypoints, after a filter drops those within 0.001 rad of a straight line. Measured with vegam v0.0.7; each median covers 300 runs in a 14-core Linux VM on Apple silicon.</p>
+      <p class="lead">All four second-order engines use TOPPRA with constant joint limits and each library’s default grid, sampling positions every 2 ms. The third-order engines solve a harder problem, because they also limit jerk to ±200 rad/s³. TOPPRA3 times the same path, and zuegig chooses its own motion through 18 of the 41 waypoints, after a filter drops those within 0.001 rad of a straight line. Measured with vegam v0.0.7; each median covers 300 runs in a 14-core Linux VM on Apple silicon.</p>
       <div class="panel">
         <div class="toolbar">
           <label>Parameterizer<select id="output"><option value="constant" selected>Constant acceleration</option><option value="cubic">Cubic spline</option></select></label>
         </div>
-        <div class="pair trio">
-          <div class="padded">
-            <h3>Speedup</h3>
-            <p class="note">Relative to baseline TOPPRA Python</p>
+        <div class="orders">
+          <div class="rail second" aria-hidden="true"><span><b>2nd order</b> no jerk limit</span></div>
+          <div class="rail third" aria-hidden="true"><span><b>3rd order</b> limits jerk</span></div>
+          <div class="column">
+            <div class="column-head">
+              <h3>Speedup</h3>
+              <p class="note">Relative to TOPPRA Python, which is 2nd order</p>
+            </div>
             <div id="bars"></div>
           </div>
-          <div class="padded">
-            <h3>Time by phase</h3>
-            <div class="legend phases" id="phases"></div>
+          <div class="column">
+            <div class="column-head">
+              <h3>Time by phase</h3>
+              <div class="legend phases" id="phases"></div>
+            </div>
             <div id="stacks"></div>
           </div>
-          <div class="padded">
-            <h3>Motion duration</h3>
-            <p class="note">Median of the three moves, with the limit violations of all three</p>
+          <div class="column">
+            <div class="column-head">
+              <h3>Motion duration</h3>
+              <p class="note">Median of the three moves, with the limit violations of all three</p>
+            </div>
             <div id="motions"></div>
           </div>
         </div>
