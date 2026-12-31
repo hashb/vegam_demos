@@ -1,28 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="500" height="350" viewBox="0 0 500 350">
   <rect width="500" height="350" fill="#eaf1fa"/>
-  <g font-family="system-ui,sans-serif" font-weight="600" font-size="16.5" fill="#182b46">
-    <text x="36" y="46" font-size="22">Speedup vs. TOPPRA Python</text>
-    <text x="36" y="73" font-size="18" font-weight="400" fill="#506780">Median over three UR5e moves · vegam v0.0.7</text>
-    <text x="36" y="112">vegam (2nd order)</text>
-    <text x="36" y="154">TOPPRA C++ (patched)</text>
-    <text x="36" y="196">TOPPRA C++</text>
-    <text x="36" y="238">vegam (3rd order, TOPPRA3)</text>
-    <text x="36" y="280">vegam (3rd order, zuegig)</text>
-    <text x="36" y="322">TOPPRA Python</text>
-    <g text-anchor="end">
-      <text x="464" y="112">28.20×</text>
-      <text x="464" y="154">16.16×</text>
-      <text x="464" y="196">11.95×</text>
-      <text x="464" y="238">6.53×</text>
-      <text x="464" y="280">2.83×</text>
-      <text x="464" y="322">1×</text>
+  <g font-family="system-ui,sans-serif" font-weight="600" font-size="16" fill="#182b46">
+    <text x="24" y="38" font-size="22">Speedup vs. TOPPRA Python</text>
+    <text x="24" y="64" font-size="17" font-weight="400" fill="#506780">Median over three UR5e moves · vegam v0.0.7</text>
+    <rect x="24" y="84" width="452" height="158" rx="10" fill="#e4edfb" stroke="#226ce1" stroke-width="1.5"/>
+    <path d="M72 84H34a10 10 0 0 0-10 10v138a10 10 0 0 0 10 10h38z" fill="#226ce1"/>
+    <g text-anchor="middle" fill="#fff" transform="rotate(-90 48 163)">
+      <text x="48" y="161" font-size="13">2nd order</text>
+      <text x="48" y="177" font-size="11.5" font-weight="400">no jerk limit</text>
     </g>
+    <text x="88" y="106">vegam TOPPRA</text>
+    <text x="462" y="106" text-anchor="end">28.20×</text>
+    <path d="M88 117h374" stroke="#c9dbf8" stroke-width="9"/>
+    <path d="M88 117h374.00" stroke="#226ce1" stroke-width="9"/>
+    <text x="88" y="143">TOPPRA C++ (patched)</text>
+    <text x="462" y="143" text-anchor="end">16.16×</text>
+    <path d="M88 154h374" stroke="#c9dbf8" stroke-width="9"/>
+    <path d="M88 154h214.39" stroke="#226ce1" stroke-width="9"/>
+    <text x="88" y="180">TOPPRA C++</text>
+    <text x="462" y="180" text-anchor="end">11.95×</text>
+    <path d="M88 191h374" stroke="#c9dbf8" stroke-width="9"/>
+    <path d="M88 191h158.54" stroke="#226ce1" stroke-width="9"/>
+    <text x="88" y="217">TOPPRA Python</text>
+    <text x="462" y="217" text-anchor="end">1×</text>
+    <path d="M88 228h374" stroke="#c9dbf8" stroke-width="9"/>
+    <path d="M88 228h13.26" stroke="#226ce1" stroke-width="9"/>
+    <rect x="24" y="250" width="452" height="84" rx="10" fill="#f9eaf2" stroke="#c02f78" stroke-width="1.5"/>
+    <path d="M72 250H34a10 10 0 0 0-10 10v64a10 10 0 0 0 10 10h38z" fill="#c02f78"/>
+    <g text-anchor="middle" fill="#fff" transform="rotate(-90 48 292)">
+      <text x="48" y="290" font-size="13">3rd order</text>
+      <text x="48" y="306" font-size="11.5" font-weight="400">limits jerk</text>
+    </g>
+    <text x="88" y="272">vegam TOPPRA3</text>
+    <text x="462" y="272" text-anchor="end">6.53×</text>
+    <path d="M88 283h374" stroke="#f0cfdf" stroke-width="9"/>
+    <path d="M88 283h86.61" stroke="#c02f78" stroke-width="9"/>
+    <text x="88" y="309">vegam zuegig</text>
+    <text x="462" y="309" text-anchor="end">2.83×</text>
+    <path d="M88 320h374" stroke="#f0cfdf" stroke-width="9"/>
+    <path d="M88 320h37.58" stroke="#c02f78" stroke-width="9"/>
   </g>
-  <path d="M36 125h428M36 167h428M36 209h428M36 251h428M36 293h428M36 335h428" stroke-width="11" stroke="#d9e3f0"/>
-  <rect x="36" y="119.5" width="428.00" height="11" fill="#226ce1"/>
-  <rect x="36" y="161.5" width="245.35" height="11" fill="#008b82"/>
-  <rect x="36" y="203.5" width="181.43" height="11" fill="#8852db"/>
-  <rect x="36" y="245.5" width="99.11" height="11" fill="#137755"/>
-  <rect x="36" y="287.5" width="43.01" height="11" fill="#c02f78"/>
-  <rect x="36" y="329.5" width="15.18" height="11" fill="#de6324"/>
 </svg>
