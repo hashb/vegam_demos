@@ -16,7 +16,6 @@ STYLES = {
     "vegam_zuegig": ("vegam (zuegig)", "#b0267a", "X"),
 }
 TITLES = {
-    "cubic": "Cubic spline",
     "constant": "Constant acceleration",
     "quintic": "Quintic spline (TOPPRA3)",
     "waypoints": "Through the waypoints (zuegig)",
@@ -83,7 +82,7 @@ def chart(output, pooled, by_path, third_pooled, third_by_path, target):
         0.071,
         0.905,
         "Constant joint limits (±π rad/s, ±15 rad/s², ±200 rad/s³ for TOPPRA3 and zuegig)    •    "
-        "Default auto-proposed grids    •    Position samples every 2 ms",
+        "The same 18 waypoints    •    Position samples every 2 ms",
         size=11.5,
         color=SUBTLE,
     )
@@ -100,8 +99,7 @@ def chart(output, pooled, by_path, third_pooled, third_by_path, target):
     ordered = [engine for engine in STYLES if engine in rows]
     y = np.arange(len(ordered))
     labels = [
-        f"{STYLES[e][0]}\n({'waypoints' if e == 'vegam_zuegig' else 'n'}={int(round(rows[e]['grid_points']))})"
-        for e in ordered
+        STYLES[e][0] + ("" if e == "vegam_zuegig" else f"\n(n={int(round(rows[e]['grid_points']))})") for e in ordered
     ]
 
     def style_log_x(axis, title, show_ylabels, headroom=1.8):
@@ -181,7 +179,7 @@ def chart(output, pooled, by_path, third_pooled, third_by_path, target):
         0.071,
         0.026,
         "Bars show medians; whiskers span 10th–90th percentiles across paths and repeats. "
-        "n is the median auto-proposed grid size.\n"
+        "n is the median grid size, which each engine picks itself.\n"
         "TOPPRA3 uses QuinticSpline with enforcement on. zuegig chooses its own motion between the waypoints.",
         fontsize=10.0,
         color=SUBTLE,

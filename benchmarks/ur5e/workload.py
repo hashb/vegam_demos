@@ -14,7 +14,7 @@ VELOCITY = np.pi  # rad/s
 ACCELERATION = 15.0  # rad/s²
 JERK = 200.0  # rad/s³
 CYCLE = 0.002  # seconds
-FILTER = 0.001  # rad, for the waypoints given to zuegig
+FILTER = 0.001  # rad, for the waypoints given to every engine
 
 
 def vertical(pose, dz):

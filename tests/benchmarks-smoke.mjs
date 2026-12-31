@@ -45,6 +45,7 @@ const recordedToppra3 = new Set();
 const recordedZuegig = new Set();
 for (const line of rows) {
   const [output, move, engine, n, , , duration] = line.split(',');
+  assert.ok(['constant', 'quintic', 'waypoints'].includes(output));
   assert.ok(+n >= 3 && +duration > 0, `invalid summary row: ${line}`);
   if (output === 'constant' && engine === 'vegam') recordedMoves.add(move);
   if (output === 'quintic' && engine === 'vegam_toppra3') recordedToppra3.add(move);
@@ -60,6 +61,7 @@ assert.equal(checkRows.length, rows.length);
 for (const values of checkRows) {
   const row = Object.fromEntries(checkNames.map((name, i) => [name, values[i]]));
   const thirdOrder = ['vegam_toppra3', 'vegam_zuegig'].includes(row.engine);
+  assert.equal(row.waypoints, '18');
   // Every engine makes the same move, so the joints travel almost equally far.
   assert.ok(Math.abs(row.displacement_rad / {short: 3.301, cross: 5.527, reach: 6.145}[row.case] - 1) < 0.005);
   for (const name of ['velocity', 'acceleration', 'jerk']) {

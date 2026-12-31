@@ -198,12 +198,6 @@ for (const select of presets) select.onchange = () => setPreset(select.value);
 function recorded() {
   if (timings) comparison(timings, checks);
 }
-const outputs = [$('output'), $('tradeOutput')];
-function setOutput(value) {
-  for (const select of outputs) select.value = value;
-  recorded();
-}
-for (const select of outputs) select.onchange = () => setOutput(select.value);
 new ResizeObserver(recorded).observe($('scatter'));
 const gridSlider = $('grid');
 function setGrid(value) {

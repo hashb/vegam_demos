@@ -67,8 +67,8 @@ the path tangent gives the joint acceleration step, independent of the jerk
 plot's sampling rate. Run `node tests/benchmarks-smoke.mjs` from
 the repository root to check the replays against the recorded results.
 
-Start with the **[UR5e comparison](ur5e/)** for matched cubic and constant-acceleration
-trajectories across vegam, TOPPRA Python and two TOPPRA C++ builds.
+Start with the **[UR5e comparison](ur5e/)** for matched trajectories
+across vegam, TOPPRA Python and two TOPPRA C++ builds.
 The five studies below isolate different questions. All links show measured
 results for vegam v0.0.7 from the same 14-core Linux VM on Apple silicon, built with clang 21.
 Earlier results came from an Apple M4 Max without a VM, so do not compare the times directly.
