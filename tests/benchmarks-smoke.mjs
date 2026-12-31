@@ -45,8 +45,7 @@ const recordedToppra3 = new Set();
 const recordedZuegig = new Set();
 for (const line of rows) {
   const [output, move, engine, n, , , duration] = line.split(',');
-  // Every engine with a grid uses the same number of points.
-  assert.ok(+n === (engine === 'vegam_zuegig' ? 18 : 75) && +duration > 0, `invalid summary row: ${line}`);
+  assert.ok(+n >= 3 && +duration > 0, `invalid summary row: ${line}`);
   if (output === 'constant' && engine === 'vegam') recordedMoves.add(move);
   if (output === 'quintic' && engine === 'vegam_toppra3') recordedToppra3.add(move);
   if (output === 'waypoints' && engine === 'vegam_zuegig') recordedZuegig.add(move);

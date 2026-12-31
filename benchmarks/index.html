@@ -52,7 +52,7 @@
   </header>
   <main>
     <h1>Trajectory benchmarks</h1>
-    <p class="intro">Run vegam v0.0.7 on a UR5e move, inspect joint jerk and compare six engines on the same 75 grid points.</p>
+    <p class="intro">Run vegam v0.0.7 on a UR5e move, inspect joint jerk and compare six engines on the same waypoints.</p>
     <section class="panel live-panel" aria-label="Live UR5e replay">
       <div class="toolbar">
         <label>Move<select id="move"><option value="reach">Reach</option><option value="short">Short</option><option value="cross">Cross</option></select></label>
@@ -120,7 +120,7 @@
 
     <section id="speed">
       <h2>Engine speed</h2>
-      <p class="lead">Every engine gets the same 41 waypoints and constant joint limits, and samples positions every 2 ms. The five TOPPRA engines time the same path on 75 grid points. The third-order engines solve a harder problem, because they also limit jerk to ±200 rad/s³. zuegig has no grid: it chooses its own motion through 18 of the waypoints, after a filter drops those within 0.001 rad of a straight line. Measured with vegam v0.0.7; each median covers 300 runs in a 14-core Linux VM on Apple silicon.</p>
+      <p class="lead">Every engine starts from the same 41 waypoints and samples positions every 2 ms. The TOPPRA engines time a path through all of them, and each picks its own number of grid points, the places on the path where it solves for the speed. The third-order engines solve a harder problem, because they also limit jerk to ±200 rad/s³. zuegig has no grid: it chooses its own motion through 18 of the waypoints, after a filter drops those within 0.001 rad of a straight line. Measured with vegam v0.0.7; each median covers 300 runs in a 14-core Linux VM on Apple silicon.</p>
       <div class="panel">
         <div class="toolbar">
           <label>Parameterizer<select id="output"><option value="constant" selected>Constant acceleration</option><option value="cubic">Cubic spline</option></select></label>
@@ -158,14 +158,14 @@
       <p class="lead" id="tradeText"></p>
       <div class="panel padded">
         <div class="row wrap">
-          <h3 id="tradeTitle">75 grid points</h3>
+          <h3 id="tradeTitle">Default auto-proposed grids</h3>
           <label>Parameterizer<select id="tradeOutput"><option value="constant" selected>Constant acceleration</option><option value="cubic">Cubic spline</option></select></label>
         </div>
         <div id="engines" class="legend"></div>
         <div id="scatter" class="plot"></div>
         <p class="note" id="inspection" aria-live="polite"></p>
       </div>
-      <p class="note">Measured with vegam v0.0.7 on 75 grid points, with each library’s default constraints. The four second-order engines find the same motion. Between grid points, unchecked second-order motion can exceed limits; TOPPRA3 and zuegig keep velocity, acceleration, and jerk within their limits throughout. <a href="ur5e/results/apple-silicon/checks.csv">View sampled checks</a></p>
+      <p class="note">Measured with vegam v0.0.7 using each library’s default grid and constraints. Between grid points, unchecked second-order motion can exceed limits; TOPPRA3 and zuegig keep velocity, acceleration, and jerk within their limits throughout. <a href="ur5e/results/apple-silicon/checks.csv">View sampled checks</a></p>
     </section>
     <section>
       <div class="row wrap">

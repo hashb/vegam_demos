@@ -22,11 +22,8 @@ from workload import (
     ACCELERATION,
     CASES,
     FILTER,
-    GRID,
     JERK,
     KNOTS,
-    POINTS,
-    TOPPRA3_GRID,
     VELOCITY,
     filter_waypoints,
     sample_times,
@@ -61,24 +58,21 @@ def load_cpp(directory):
 
 def prepare(engine, way):
     if engine == "vegam":
-        path = vegam.SplineInterpolator(way, KNOTS, bc_type="natural")
+        path = vegam.SplineInterpolator(way, bc_type="natural")
         constraints = [
             vegam.constraint.JointVelocity(VLIM),
             vegam.constraint.JointAcceleration(ALIM),
         ]
         options = vegam.PlanOptions(enforcement=vegam.LimitEnforcementOptions(enabled=False))
-        options.gridpoints = GRID
         solver = vegam.algorithm.TOPPRA(path, constraints, options)
     elif engine == "vegam_toppra3":
-        path = vegam.SplineInterpolator(way, KNOTS, bc_type="natural")
+        path = vegam.SplineInterpolator(way, bc_type="natural")
         constraints = [
             vegam.constraint.JointVelocity(VLIM),
             vegam.constraint.JointAcceleration(ALIM),
             vegam.constraint.JointJerk(JLIM),
         ]
-        options = vegam.fast_plan_options()
-        options.gridpoints = TOPPRA3_GRID
-        solver = vegam.algorithm.TOPPRA3(path, constraints, options)
+        solver = vegam.algorithm.TOPPRA3(path, constraints, vegam.fast_plan_options())
     elif engine == "vegam_zuegig":
         # No path to fit: zuegig chooses the motion between the waypoints that remain.
         path = way[filter_waypoints(way, FILTER)]
@@ -93,7 +87,7 @@ def prepare(engine, way):
             toppra.constraint.JointVelocityConstraint(VLIM),
             toppra.constraint.JointAccelerationConstraint(ALIM),
         ]
-        solver = toppra.algorithm.TOPPRA(constraints, path, gridpoints=GRID, solver_wrapper="seidel")
+        solver = toppra.algorithm.TOPPRA(constraints, path, solver_wrapper="seidel")
     else:
         bc = cpp.BoundaryCond("natural")
         path = cpp.PiecewisePolyPath.CubicSpline(way, KNOTS, [bc, bc])
@@ -102,7 +96,7 @@ def prepare(engine, way):
             cpp.LinearJointAcceleration(-ALIM, ALIM),
         ]
         solver = cpp.TOPPRA(constraints, path)
-        solver.setGridpoints(GRID)
+        solver.setGridpoints(path.proposeGridpoints())
     return path, solver
 
 
@@ -164,7 +158,7 @@ def limit_use(trajectory, engine):
 
 def path_deviation(trajectory, way):
     """Largest distance, in the worst joint, from the smooth path through all waypoints."""
-    path = vegam.SplineInterpolator(way, KNOTS, bc_type="natural")(np.linspace(0, 1, 4001))
+    path = vegam.SplineInterpolator(way, bc_type="natural")(np.linspace(0, 1, 4001))
     samples = trajectory(np.linspace(0, trajectory.duration, 1001))
     return max(float(np.min(np.max(np.abs(path - q), axis=1))) for q in samples)
 
@@ -190,7 +184,7 @@ def trial(engine, case, output, check=False):
                 raise ValueError(f"Invalid waypoint times for {engine}")
             np.testing.assert_allclose(trajectory(arrivals), path, atol=1e-7, rtol=0)
         else:
-            if len(grid) != POINTS or not np.all(np.diff(grid) > 0):
+            if len(grid) < 3 or not np.all(np.diff(grid) > 0):
                 raise ValueError(f"Invalid grid for {engine}: {len(grid)} points")
             np.testing.assert_allclose(grid[[0, -1]], path.path_interval, atol=1e-12, rtol=0)
         if engine == "vegam" and solver.options.enforcement.enabled:
@@ -260,9 +254,6 @@ def measure(workers, args):
                 strict=True,
             ):
                 np.testing.assert_allclose(x, y, atol=tol, rtol=0, err_msg=f"cpp mismatch {(case, output)}")
-            # The same path, grid and limits: every second-order engine must find the same motion.
-            durations = [row["duration_s"] for row in checks[-len(SECOND_ORDER_ENGINES) :]]
-            np.testing.assert_allclose(durations, durations[0], atol=1e-5, rtol=0, err_msg=f"durations {case}")
             jobs = list(SECOND_ORDER_ENGINES)
             for rep in range(-args.warmups, args.reps):
                 rng.shuffle(jobs)

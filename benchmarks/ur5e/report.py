@@ -83,7 +83,7 @@ def chart(output, pooled, by_path, third_pooled, third_by_path, target):
         0.071,
         0.905,
         "Constant joint limits (±π rad/s, ±15 rad/s², ±200 rad/s³ for TOPPRA3 and zuegig)    •    "
-        "The same 75 grid points    •    Position samples every 2 ms",
+        "Default auto-proposed grids    •    Position samples every 2 ms",
         size=11.5,
         color=SUBTLE,
     )
@@ -181,9 +181,8 @@ def chart(output, pooled, by_path, third_pooled, third_by_path, target):
         0.071,
         0.026,
         "Bars show medians; whiskers span 10th–90th percentiles across paths and repeats. "
-        "n is the number of grid points, the same for every engine with a grid.\n"
-        "TOPPRA3 uses QuinticSpline with enforcement on. "
-        "zuegig has no grid and chooses its own motion between the waypoints.",
+        "n is the median auto-proposed grid size.\n"
+        "TOPPRA3 uses QuinticSpline with enforcement on. zuegig chooses its own motion between the waypoints.",
         fontsize=10.0,
         color=SUBTLE,
     )

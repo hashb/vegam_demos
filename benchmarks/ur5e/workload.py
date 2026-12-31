@@ -10,10 +10,6 @@ CASES = {
     "reach": ((0.9, 0.32, 0.32, 1.0), (-0.6, 0.62, 0.24, -0.7)),
 }
 KNOTS = np.linspace(0, 1, 41)
-POINTS = 75  # grid points of every engine that uses a grid
-GRID = np.linspace(0, 1, POINTS)
-# TOPPRA3 adds points at both ends and at the knots. From 39 it gets to 75 on every move.
-TOPPRA3_GRID = np.linspace(0, 1, 39)
 VELOCITY = np.pi  # rad/s
 ACCELERATION = 15.0  # rad/s²
 JERK = 200.0  # rad/s³
