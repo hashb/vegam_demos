@@ -120,7 +120,7 @@
 
     <section id="speed">
       <h2>Engine speed</h2>
-      <p class="lead">Every engine starts from the same 41 waypoints and samples positions every 2 ms. The TOPPRA engines time a path through all of them, and each picks its own number of grid points, the places on the path where it solves for the speed. The third-order engines solve a harder problem, because they also limit jerk to ±200 rad/s³. zuegig has no grid: it chooses its own motion through 18 of the waypoints, after a filter drops those within 0.001 rad of a straight line. Measured with vegam v0.0.7; each median covers 300 runs in a 14-core Linux VM on Apple silicon.</p>
+      <p class="lead">Every engine starts from the same 41 waypoints and samples positions every 2 ms. The TOPPRA engines time a path through all of them. The third-order engines solve a harder problem, because they also limit jerk to ±200 rad/s³. zuegig chooses its own motion through 18 of the waypoints, after a filter drops those within 0.001 rad of a straight line. Measured with vegam v0.0.7; each median covers 300 runs in a 14-core Linux VM on Apple silicon.</p>
       <div class="panel">
         <div class="toolbar">
           <label>Parameterizer<select id="output"><option value="constant" selected>Constant acceleration</option><option value="cubic">Cubic spline</option></select></label>
@@ -131,7 +131,7 @@
           <div class="column">
             <div class="column-head">
               <h3>Speedup</h3>
-              <p class="note">Relative to TOPPRA Python, which is 2nd order</p>
+              <p class="note">Relative to TOPPRA Python, which is 2nd order. Below each bar: waypoints, total displacement and the time range of 80% of the runs</p>
             </div>
             <div id="bars"></div>
           </div>
@@ -150,7 +150,7 @@
             <div id="motions"></div>
           </div>
         </div>
-        <p class="foot"><span id="phaseNote"></span> Bars show the share of time in each phase. Phase medians can sum to a different value than the median total. A violation is a stretch in which one joint stays more than 0.1% over its velocity (1st order), acceleration (2nd order) or jerk (3rd order) limit, counted over all three moves on samples every 0.1 ms. The second-order engines have no jerk limit, so their jerk is not checked.</p>
+        <p class="foot"><span id="phaseNote"></span> Bars show the share of time in each phase. Phase medians can sum to a different value than the median total. Total displacement adds up how far all six joints move in the three moves. A violation is a stretch in which one joint stays more than 0.1% over its velocity (1st order), acceleration (2nd order) or jerk (3rd order) limit, counted over all three moves on samples every 0.1 ms. The second-order engines have no jerk limit, so their jerk is not checked.</p>
       </div>
     </section>
     <section id="tradeoff">

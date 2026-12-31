@@ -60,7 +60,7 @@ limit, because it only meets the solved speeds at the grid points. The second-or
 engines have no jerk limit, so their jerk is not checked.
 
 [Per-path results](results/apple-silicon/summary.csv) ·
-[Pooled results](results/apple-silicon/scaling.csv) · [Limit checks](results/apple-silicon/checks.csv)
+[Pooled results](results/apple-silicon/scaling.csv) · [Limit checks and joint displacement](results/apple-silicon/checks.csv)
 
 ## What is timed
 

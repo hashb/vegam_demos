@@ -156,6 +156,12 @@ def limit_use(trajectory, engine):
     return result
 
 
+def joint_displacement(trajectory):
+    """Total joint travel in radians: the distance each joint moves, added up over all six."""
+    times = np.linspace(0, trajectory.duration, int(np.ceil(trajectory.duration / CHECK_STEP)) + 1)
+    return float(np.abs(np.diff(trajectory(times), axis=0)).sum())
+
+
 def path_deviation(trajectory, way):
     """Largest distance, in the worst joint, from the smooth path through all waypoints."""
     path = vegam.SplineInterpolator(way, bc_type="natural")(np.linspace(0, 1, 4001))
@@ -211,7 +217,8 @@ def trial(engine, case, output, check=False):
             np.testing.assert_allclose(speeds[[0, -1]], 0, atol=1e-8)
             if not np.isfinite(speeds).all() or not np.all(speeds[1:-1] > 0):
                 raise ValueError(f"Unexpected interior stop for {engine}")
-        ratios = dict(grid_points=len(grid), duration_s=duration, **limit_use(trajectory, engine))
+        ratios = dict(grid_points=len(grid), duration_s=duration, displacement_rad=joint_displacement(trajectory))
+        ratios |= limit_use(trajectory, engine)
         ratios["path_deviation_rad"] = path_deviation(trajectory, way) if engine == "vegam_zuegig" else ""
         phases = np.linspace(0, 1, 1001)
         comparison = None

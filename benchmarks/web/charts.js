@@ -16,7 +16,12 @@ const rowLabel = ({engine}) => shortNames[engine] ?? engineLabel(engines[engine]
 const orders = [['second', '2nd order', 'no jerk limit'], ['third', '3rd order', 'limits jerk']];
 const grouped = (rows, draw) => orders.map(([order, name, note], i) => `<div class="order ${order}">
   <h4><b>${name}</b> ${note}</h4>${rows.filter(row => (row.engine in ownOutput) === (i === 1)).map(draw).join('')}</div>`).join('');
-const points = row => Math.round(row.grid_points) + (row.engine === 'vegam_zuegig' ? ' of 41 waypoints' : ' grid points');
+// zuegig has no grid, so its grid_points are the waypoints that its filter keeps.
+const waypoints = row => row.engine === 'vegam_zuegig' ? row.grid_points : 41;
+// Joint travel over all three moves.
+const displacement = (checks, {engine, output}) => checks
+  .filter(r => r.engine === engine && r.output === output)
+  .reduce((sum, r) => sum + r.displacement_rad, 0).toFixed(2) + ' rad';
 
 function engineLabel([name, , url]) {
   return url ? `<a href="${url}" target="_blank" rel="noopener" title="View the spline patch on GitHub (opens in a new tab)">${name}</a>` : name;
@@ -175,24 +180,23 @@ function motions(rows, checks) {
   });
 }
 
-function bars(rows) {
+function bars(rows, checks) {
   const baseline = rows.find(r => r.engine === 'toppra_python').compute_ms;
   const best = Math.min(...rows.map(r => r.compute_ms));
   $('bars').innerHTML = grouped(rows, row => {
     const [name] = engines[row.engine];
     const ratio = baseline / row.compute_ms;
     const text = ratio === 1 ? '1× baseline' : ratio > 1 ? ratio.toFixed(2)+'× faster' : (1/ratio).toFixed(2)+'× slower';
-    const gridNote = points(row) + ' · ';
     return `<div class="bar">
       <div class="row"><span>${rowLabel(row)}</span><strong>${text}</strong></div>
       <div class="track" title="${ratio === 1 ? name : text + ' than baseline TOPPRA Python'}"><i style="width:${100*best/row.compute_ms}%"></i></div>
-      <div class="parts">${gridNote}80% of runs in ${row.compute_p10_ms.toFixed(3)}–${row.compute_p90_ms.toFixed(3)} ms</div></div>`;
+      <div class="parts">${waypoints(row)} waypoints · ${displacement(checks, row)} · ${row.compute_p10_ms.toFixed(3)}–${row.compute_p90_ms.toFixed(3)} ms</div></div>`;
   });
   $('phases').innerHTML = phases.map(([label, , color]) =>
     `<span style="--color:var(--${color})">${label}</span>`).join('');
   const stock = rows.find(r => r.engine === 'toppra_cpp');
   const construction = stock.output === 'cubic' ? 'fit the cubic spline' : 'construct the constant-acceleration trajectory';
-  $('phaseNote').textContent = `At ${Math.round(stock.grid_points)} automatic grid points, stock TOPPRA C++ took ${stock.parameterization_ms.toFixed(3)} ms to solve for path speeds and ${stock.construction_ms.toFixed(3)} ms to ${construction}.`;
+  $('phaseNote').textContent = `Stock TOPPRA C++ took ${stock.parameterization_ms.toFixed(3)} ms to solve for path speeds and ${stock.construction_ms.toFixed(3)} ms to ${construction}.`;
   $('stacks').innerHTML = grouped(rows, row => {
     const total = phases.reduce((sum, [, key]) => sum + row[key], 0);
     const pieces = phases.map(([label, key, color]) => {
@@ -211,7 +215,7 @@ export function comparison(data, checks) {
   const rows = Object.keys(engines)
     .map(engine => data.find(r => r.engine === engine && r.output === (ownOutput[engine] ?? type)))
     .filter(Boolean);
-  bars(rows);
+  bars(rows, checks);
   motions(rows, checks);
   const v2 = rows.find(r => r.engine === 'vegam');
   const v3 = rows.find(r => r.engine === 'vegam_toppra3');
@@ -233,7 +237,7 @@ export function comparison(data, checks) {
   let html = label(0, 12, 'Motion duration (s)', 'start') + label((left+right)/2, bottom+44, 'Compute time (ms) · log scale');
   for (const v of ticks) html += rule(x(v), top, x(v), bottom) + label(x(v), bottom+20, v);
   for (const v of [1.20, 1.30, 1.40, 1.50, 1.60]) html += rule(left, y(v), right, y(v)) + label(left-8, y(v)+4, v.toFixed(2), 'end');
-  const details = r => ` · ${points(r)} · ${r.compute_ms.toFixed(3)} ms compute · ${r.duration_s.toFixed(5)} s motion`;
+  const details = r => ` · ${waypoints(r)} waypoints · ${displacement(checks, r)} · ${r.compute_ms.toFixed(3)} ms compute · ${r.duration_s.toFixed(5)} s motion`;
   function inspect(r) {
     $('inspection').innerHTML = engineLabel(engines[r.engine]);
     $('inspection').append(details(r));

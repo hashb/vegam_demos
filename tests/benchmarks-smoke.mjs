@@ -60,6 +60,8 @@ assert.equal(checkRows.length, rows.length);
 for (const values of checkRows) {
   const row = Object.fromEntries(checkNames.map((name, i) => [name, values[i]]));
   const thirdOrder = ['vegam_toppra3', 'vegam_zuegig'].includes(row.engine);
+  // Every engine makes the same move, so the joints travel almost equally far.
+  assert.ok(Math.abs(row.displacement_rad / {short: 3.301, cross: 5.527, reach: 6.145}[row.case] - 1) < 0.005);
   for (const name of ['velocity', 'acceleration', 'jerk']) {
     const violations = row[name + '_violations'];
     if (name === 'jerk' && !thirdOrder) assert.equal(violations, '');

@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 from report import aggregate
-from run import OUTPUTS, PATHS, THIRD_ORDER_ENGINES, limit_use, prepare, solve, trial
+from run import OUTPUTS, PATHS, THIRD_ORDER_ENGINES, joint_displacement, limit_use, prepare, solve, trial
 from workload import CASES, CYCLE, FILTER, VELOCITY, filter_waypoints, sample_times
 
 
@@ -80,6 +80,20 @@ def test_filter_keeps_corners():
     way = np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [2.0, 1.0], [2.0, 2.0]])
     assert filter_waypoints(way, 0.01) == [0, 2, 4]
     assert filter_waypoints(way[:, ::-1], 0.01) == [0, 2, 4]
+
+
+def test_displacement_adds_up_all_joints():
+    class Trajectory:
+        duration = 1.0
+
+        def __call__(self, times):
+            # Joint 0 moves 1 rad and back, joint 1 moves 0.5 rad.
+            values = np.zeros((len(times), 6))
+            values[:, 0] = 1 - np.abs(2 * times - 1)
+            values[:, 1] = -0.5 * times
+            return values
+
+    assert joint_displacement(Trajectory()) == pytest.approx(2.5)
 
 
 def test_violation_count():
