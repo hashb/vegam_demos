@@ -1,4 +1,5 @@
 import { DEFAULT_LIMITS, HOME } from '../bin-picking/cell.js';
+import { planWaypoints } from '../shared/zuegig.js';
 import { DOF, buildVegamChain, ik } from '../bin-picking/kinematics.js';
 import {
   AIR_SPEED, BOARD, DEFAULT_SETTINGS, PEN_APPROACH, RANGES, TOOL_ACCEL,
@@ -8,7 +9,7 @@ import { PRESETS, normalizeStrokes } from './strokes.js';
 
 export const SAMPLE_DT = 0.008;
 // Unloaded pen-carrying UR5 joint limits (slightly crisper jerk than a heavy payload).
-const PEN_JOINT_LIMITS = {
+export const PEN_JOINT_LIMITS = {
   velocity: DEFAULT_LIMITS.velocity,
   acceleration: [10, 10, 12, 18, 18, 18],
   jerk: [120, 120, 150, 220, 220, 220],
@@ -188,7 +189,7 @@ function extractSamples(t, q, qd, qdd, qddd, chain, penDownMask, windows, drawSp
 export function createDrawingPlanner(vegam) {
   const chain = buildVegamChain(vegam);
 
-  function solveSingle(path, knots, strokeSpans, settings, useToolLimits) {
+  function solveSingle(path, flat, knots, strokeSpans, settings, useToolLimits) {
     const drawSpeed = settings.drawSpeed / 1000;
     const [start, end] = path.interval();
     const limits = new vegam.Constraints();
@@ -204,7 +205,9 @@ export function createDrawingPlanner(vegam) {
         limits.toolJerkNorm(chain, settings.toolJerk);
       }
       const t0 = performance.now();
-      result = vegam.plan(path, limits, { cycleTime: SAMPLE_DT });
+      result = !useToolLimits && settings.planner === 'zuegig'
+        ? planWaypoints(vegam, flat, DOF, limits, { positions: knots, cycleTime: SAMPLE_DT, maxPathDeviation: settings.blend })
+        : vegam.plan(path, limits, { cycleTime: SAMPLE_DT });
       const solveMs = performance.now() - t0;
       if (!result.ok) throw new Error(`${result.status}: ${result.message}`);
       const { t, s, q, qd, qdd, qddd } = result.trajectory.sample(SAMPLE_DT);
@@ -296,9 +299,9 @@ export function createDrawingPlanner(vegam) {
       const path = vegam.Path.blendedWaypoints(flat, DOF, settings.blend);
       try {
         const knots = path.waypointPositions();
-        const blended = solveSingle(path, knots, strokeSpans, settings, true);
+        const blended = solveSingle(path, flat, knots, strokeSpans, settings, true);
         const restToRest = solveRestToRest(rrSegments, settings);
-        const jointsOnly = solveSingle(path, knots, strokeSpans, settings, false);
+        const jointsOnly = solveSingle(path, flat, knots, strokeSpans, settings, false);
         return {
           settings: { ...settings, strokes: undefined },
           strokeCount: strokes.length,

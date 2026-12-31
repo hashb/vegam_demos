@@ -52,21 +52,21 @@
   </header>
   <main>
     <h1>Trajectory benchmarks</h1>
-    <p class="intro">Run vegam v0.0.6 on a UR5e move, inspect joint jerk and compare five engines using each library’s default grid.</p>
+    <p class="intro">Run vegam v0.0.7 on a UR5e move, inspect joint jerk and compare five engines using each library’s default grid.</p>
     <section class="panel live-panel" aria-label="Live UR5e replay">
       <div class="toolbar">
         <label>Move<select id="move"><option value="reach">Reach</option><option value="short">Short</option><option value="cross">Cross</option></select></label>
         <label>Solver<select id="solver">
           <option>TOPPRA3</option>
           <option>TOPPRA</option>
-          <option value="waypoint">Waypoint Solver (Experimental)</option>
+          <option value="zuegig">zuegig</option>
         </select></label>
         <label>Plan options<select id="preset" aria-label="Plan options preset">
           <option value="fast" selected>Fast</option>
           <option value="strict">Strict</option>
         </select></label>
         <label class="grid-picker">Grid points <input type="range" min="0" max="6" value="3" id="grid"><output for="grid">321</output></label>
-        <label class="grid-picker" hidden>Waypoints <input type="range" min="0" max="2" value="2" id="waypoints"><output for="waypoints">11</output></label>
+        <label class="grid-picker" hidden>Waypoints <input type="range" min="0" max="4" value="2" id="waypoints"><output for="waypoints">11</output></label>
         <div class="metric">Solve time (browser)<strong id="solve">—</strong></div>
         <div class="metric">Duration<strong id="duration">—</strong></div>
       </div>
@@ -120,7 +120,7 @@
 
     <section id="speed">
       <h2>Engine speed</h2>
-      <p class="lead">All four second-order engines use TOPPRA with constant joint limits and each library’s default grid, sampling positions every 2 ms. The fifth row adds vegam’s jerk-limited TOPPRA3 (±200 rad/s³) with quintic output. Measured with vegam v0.0.6; each median covers 60 runs on an Apple M4 Max.</p>
+      <p class="lead">All four second-order engines use TOPPRA with constant joint limits and each library’s default grid, sampling positions every 2 ms. The fifth row adds vegam’s jerk-limited TOPPRA3 (±200 rad/s³) with quintic output. Measured with vegam v0.0.7; each median covers 300 runs in a 14-core Linux VM on Apple silicon.</p>
       <div class="panel">
         <div class="toolbar">
           <label>Parameterizer<select id="output"><option value="constant" selected>Constant acceleration</option><option value="cubic">Cubic spline</option></select></label>
@@ -152,7 +152,7 @@
         <div id="scatter" class="plot"></div>
         <p class="note" id="inspection" aria-live="polite"></p>
       </div>
-      <p class="note">Measured with vegam v0.0.6 using each library’s default grid and constraints. Between grid points, unchecked second-order motion can exceed limits; TOPPRA3 enforces velocity, acceleration, and jerk limits continuously. <a href="ur5e/results/m4-max/checks.csv">View sampled checks</a></p>
+      <p class="note">Measured with vegam v0.0.7 using each library’s default grid and constraints. Between grid points, unchecked second-order motion can exceed limits; TOPPRA3 enforces velocity, acceleration, and jerk limits continuously. <a href="ur5e/results/apple-silicon/checks.csv">View sampled checks</a></p>
     </section>
     <section>
       <div class="row wrap">
@@ -163,11 +163,11 @@
         </select></label>
       </div>
       <div class="panel studies">
-        <a href="results/m4-max/solver_scaling/report.png">Solver scaling<span>Cost of enforcing limits as the grid grows</span></a>
-        <a href="results/m4-max/waypoint_quality/report.png">Waypoint quality<span>Pose error, duration and jerk variation</span></a>
-        <a href="results/m4-max/grid_convergence/report.png">Grid convergence<span>Limit checks on 100 random splines</span></a>
-        <a href="results/m4-max/path_blending/report.png">Path blending<span>Continuous motion vs. stopping at each waypoint</span></a>
-        <a href="results/m4-max/scene_retiming/report.png">Scene retiming<span>Collision and limit checks across seven scenes</span></a>
+        <a href="results/apple-silicon/solver_scaling/report.png">Solver scaling<span>Cost of enforcing limits as the grid grows</span></a>
+        <a href="results/apple-silicon/waypoint_quality/report.png">Waypoint quality<span>Pose error, duration and jerk variation</span></a>
+        <a href="results/apple-silicon/grid_convergence/report.png">Grid convergence<span>Limit checks on 100 random splines</span></a>
+        <a href="results/apple-silicon/path_blending/report.png">Path blending<span>Continuous motion vs. stopping at each waypoint</span></a>
+        <a href="results/apple-silicon/scene_retiming/report.png">Scene retiming<span>Collision and limit checks across seven scenes</span></a>
         <a href="constraints/results/very-short.png">Very short path<span>Planning time as 11 constraints are added, 2 waypoints</span></a>
         <a href="constraints/results/short.png">Short path<span>Planning time as 11 constraints are added, 3 waypoints</span></a>
         <a href="constraints/results/medium.png">Medium path<span>Planning time as 11 constraints are added, 10 waypoints</span></a>
@@ -176,8 +176,8 @@
     </section>
     <footer>
       <a href="../">← Demo gallery</a>
-      <a href="ur5e/results/m4-max/scaling.csv">Timing CSV</a>
-      <a id="sceneCsvLink" href="results/m4-max/scene_retiming/summary.csv">Scene CSV</a>
+      <a href="ur5e/results/apple-silicon/scaling.csv">Timing CSV</a>
+      <a id="sceneCsvLink" href="results/apple-silicon/scene_retiming/summary.csv">Scene CSV</a>
       <a href="https://docs.vegam.fyi/">Documentation ↗</a>
       <a href="https://github.com/hashb/vegam_demos/tree/main/benchmarks">Methodology ↗</a>
       <a href="https://github.com/hashb/vegam_demos/tree/main/benchmarks#reproduce">Reproduce results ↗</a>

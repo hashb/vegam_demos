@@ -39,7 +39,7 @@ function checkPlayback(samples) {
   }
 }
 
-const rows = read('ur5e/results/m4-max/summary.csv').trim().split('\n').slice(1);
+const rows = read('ur5e/results/apple-silicon/summary.csv').trim().split('\n').slice(1);
 const recordedMoves = new Set();
 const recordedToppra3 = new Set();
 for (const line of rows) {
@@ -78,8 +78,8 @@ for (const move of ['cross', 'reach', 'short']) {
 }
 assert.equal(count, 3 * grids.length);
 
-// Same default 11-pose inputs solved with the native C++ WaypointSolver (v0.0.6).
-const native = { reach: 1.278467064017564, cross: 1.4238286236380802, short: 1.1834738520067778 };
+// Same default 11-pose inputs solved with the native zuegig (v0.0.7).
+const native = { reach: 1.2406253007444352, cross: 1.3866110321911198, short: 0.9605833869534457 };
 for (const [move, duration] of Object.entries(native)) {
   const poses = transfer(move);
   for (const n of waypointCounts) {
@@ -119,5 +119,5 @@ close(second.step.magnitude, 8.96204068212206);
 close(wrist(second), 57.12014420679063);
 assert.ok(wrist(third) <= 1);
 close(second.duration, 1.715545111859205);
-close(third.duration, 1.7938470645779419);
+close(third.duration, 1.7881499320550265);
 console.log(`${2 * count} grid replays, ${3 * waypointCounts.length} waypoint replays and both bookshelf trajectories passed.`);

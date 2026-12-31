@@ -42,6 +42,27 @@ DATASETS: dict[str, dict[str, Any]] = {
         "stride": 10_000_000,
         "strict": True,
     },
+    "extended-1m-toppra3": {
+        "dir": _ROOT_DIR / "fuzz" / "results" / "extended-1m-toppra3",
+        "engine": "cpp",
+        "stride": 10_000_000,
+        "strict": False,
+        "planner": "toppra3",
+    },
+    "extended-1m-toppra3-strict": {
+        "dir": _ROOT_DIR / "fuzz" / "results" / "extended-1m-toppra3-strict",
+        "engine": "cpp",
+        "stride": 10_000_000,
+        "strict": True,
+        "planner": "toppra3",
+    },
+    "extended-1m-zuegig": {
+        "dir": _ROOT_DIR / "fuzz" / "results" / "extended-1m-zuegig",
+        "engine": "cpp",
+        "stride": 10_000_000,
+        "strict": False,
+        "planner": "zuegig",
+    },
     "standard": {
         "dir": _ROOT_DIR / "fuzz" / "results",
         "engine": "py",
@@ -92,7 +113,7 @@ def load_dataset_index(dataset_name: str = "extended-1m") -> dict[str, Any]:
         for idx, fam in enumerate(summary.get("families") or []):
             fid = str(fam["id"])
             cases = int(fam["cases"])
-            seed_start = base_seed + idx * stride
+            seed_start = int(fam.get("seed_start", base_seed + idx * stride))
             entry = {
                 "idx": idx,
                 "id": fid,
@@ -121,7 +142,12 @@ def load_dataset_index(dataset_name: str = "extended-1m") -> dict[str, Any]:
         return index
 
 
-def _engine_to_dataset(engine: str, *, strict: bool = False) -> str:
+def _engine_to_dataset(engine: str, dataset: str = "") -> str:
+    """The given dataset if the engine produced it, else the engine's own with the same preset."""
+    cfg = DATASETS.get(dataset, {})
+    if cfg.get("engine") == engine:
+        return dataset
+    strict = bool(cfg.get("strict", False))
     if engine == "cpp":
         return "extended-1m-strict" if strict else "extended-1m"
     if engine == "py":
@@ -173,13 +199,11 @@ def parse_case_ref(
     if default_engine is not None and default_engine not in ("cpp", "py"):
         raise ValueError(f"Invalid engine '{default_engine}'. Expected 'cpp' or 'py'.")
 
-    is_strict = bool(DATASETS.get(dataset, {}).get("strict", False))
-
     # 1. Global index: "#543210" or "543210"
     if text.startswith("#") or text.isdigit():
         raw_idx = text[1:] if text.startswith("#") else text
         gidx = _parse_uint(raw_idx, "global index")
-        target_ds = _engine_to_dataset(default_engine, strict=is_strict) if default_engine else dataset
+        target_ds = _engine_to_dataset(default_engine, dataset) if default_engine else dataset
         index = load_dataset_index(target_ds)
         if gidx >= index["total_cases"]:
             raise ValueError(
@@ -197,7 +221,7 @@ def parse_case_ref(
         parts = text.split(":")
         if len(parts) == 3 and parts[0] in ("cpp", "py"):
             eng, fam_id, seed_str = parts
-            index = load_dataset_index(_engine_to_dataset(eng, strict=is_strict))
+            index = load_dataset_index(_engine_to_dataset(eng, dataset))
             fam = index["by_id"].get(fam_id)
             if fam is None:
                 raise ValueError(f"Unknown family '{fam_id}'.")
@@ -205,7 +229,7 @@ def parse_case_ref(
             return _build_ref_info(index, fam, seed, eng)
         if len(parts) == 2:
             fam_id, seed_str = parts
-            target_ds = _engine_to_dataset(default_engine, strict=is_strict) if default_engine else dataset
+            target_ds = _engine_to_dataset(default_engine, dataset) if default_engine else dataset
             index = load_dataset_index(target_ds)
             fam = index["by_id"].get(fam_id)
             if fam is None:
@@ -223,7 +247,7 @@ def parse_case_ref(
         if len(parts) != 2:
             raise ValueError(f"Invalid family index reference '{text}'. Expected <family>#<k>.")
         fam_id, k_str = parts[0].strip(), parts[1].strip()
-        target_ds = _engine_to_dataset(default_engine, strict=is_strict) if default_engine else dataset
+        target_ds = _engine_to_dataset(default_engine, dataset) if default_engine else dataset
         index = load_dataset_index(target_ds)
         fam = index["by_id"].get(fam_id)
         if fam is None:
@@ -291,14 +315,14 @@ def _minimal_specimen(
     }
 
 
-def _run_cpp_case(family: str, seed: int, *, strict: bool = False) -> dict[str, Any]:
+def _run_cpp_case(family: str, seed: int, *, strict: bool = False, planner: str = "mixed") -> dict[str, Any]:
     if not _CPP_BIN.exists():
         raise FileNotFoundError(
             f"Native C++17 binary not found at {_CPP_BIN}. Build it with: bash scripts/fuzz.sh 1m-quick"
         )
     preset_flag = "--strict" if strict else "--fast"
     proc = subprocess.run(
-        [str(_CPP_BIN), "--case", f"{family}:{seed}", preset_flag],
+        [str(_CPP_BIN), "--case", f"{family}:{seed}", preset_flag, "--planner", planner],
         capture_output=True,
         text=True,
         timeout=30,
@@ -366,7 +390,8 @@ def run_case_specimen(ref_info: dict[str, Any]) -> dict[str, Any]:
     ds_cfg = DATASETS.get(ref_info.get("dataset") or "", {})
     strict = bool(ref_info.get("strict", ds_cfg.get("strict", False)))
     if eng == "cpp":
-        sp = _run_cpp_case(fam, seed, strict=strict)
+        planner = ds_cfg.get("planner", "mixed")
+        sp = _run_cpp_case(fam, seed, strict=strict, planner=planner)
     elif eng == "py":
         sp = _run_py_case(fam, seed, strict=strict)
     else:
@@ -379,36 +404,52 @@ def run_case_specimen(ref_info: dict[str, Any]) -> dict[str, Any]:
     sp["family_cases"] = ref_info["family_cases"]
     sp["global_index"] = ref_info["global_index"]
     sp["total_cases"] = ref_info["total_cases"]
-    sp["local_cmd"] = f"bash scripts/fuzz.sh case {ref_info['case_id']}"
+    flags = ""
+    if eng == "cpp" and ds_cfg.get("planner"):
+        flags += f" --planner {ds_cfg['planner']}"
+    if strict:
+        flags += " --preset strict"
+    sp["local_cmd"] = f"bash scripts/fuzz.sh case {ref_info['case_id']}{flags}"
     sp["plain_english"] = explain_specimen(sp)
     return sp
 
 
+def _build_zuegig_reproducer(sp: dict[str, Any]) -> str:
+    lines = [
+        "import numpy as np",
+        "import vegam",
+        "from vegam import constraint",
+        "",
+        f"waypoints = np.array({json.dumps(sp.get('waypoints') or [])})",
+    ]
+    scale = sp.get("scale")
+    if scale:
+        lines.append(f"scale = lambda s: float(np.interp(s, {json.dumps(scale['s'])}, {json.dumps(scale['v'])}))")
+    s_arg = ", scale=scale" if scale else ""
+    lines.append("limits = [")
+    for key, cls in (("vmax", "JointVelocity"), ("amax", "JointAcceleration"), ("jmax", "JointJerk")):
+        limit = sp.get(key) or sp.get(f"{key}_asym")
+        # zuegig only takes symmetric jerk limits
+        if limit and key == "jmax" and not sp.get(key):
+            limit = [min(-lo, hi) for lo, hi in limit]
+        if limit:
+            lines.append(f"    constraint.{cls}({json.dumps(limit)}{s_arg}),")
+    lines.append("]")
+    opts = sp.get("options") or {}
+    args = [f"{key}=np.array({json.dumps(sp[key])})" for key in ("lower_bound", "upper_bound") if sp.get(key)]
+    args += [f"{key}={opts[key]}" for key in ("duration", "cycle_time") if (opts.get(key) or 0) > 0]
+    if sp.get("family") == "zuegig":
+        lines.append("# Some cases of this family also set max_path_deviation or a limit step at each waypoint.")
+        lines.append("# The saved case does not hold those, so the duration can differ.")
+    lines.append(f"result = vegam.plan_waypoints({', '.join(['waypoints', 'limits', *args])})")
+    lines.append("print(result.status, result.data.message, result.trajectory.duration if result.trajectory else None)")
+    return "\n".join(lines)
+
+
 def build_python_reproducer(sp: dict[str, Any]) -> str:
     """Mirror fuzz/web/replay.js buildPythonReproducer for CLI --repro output."""
-    if sp.get("path_type") == "waypoint_solver" or sp.get("algorithm") == "waypoint_solver":
-        wps = sp.get("waypoints") or []
-        wp_lines = ", ".join("{" + ", ".join(json.dumps(x) for x in row) + "}" for row in wps)
-        v_lit = ", ".join(json.dumps(x) for x in (sp.get("vmax") or []))
-        a_lit = ", ".join(json.dumps(x) for x in (sp.get("amax") or []))
-        j_lit = ", ".join(json.dumps(x) for x in (sp.get("jmax") or []))
-        dof = int(sp.get("dof") or (len(wps[0]) if wps else 0))
-        return "\n".join([
-            "// WaypointSolver is C++/WASM-only (not exposed in Python).",
-            "#include <iostream>",
-            "#include <vegam/all.hpp>",
-            "",
-            "int main() {",
-            f"  vegam::Vectors wps = {{{wp_lines}}};",
-            f"  vegam::Vector vmax({dof}); vmax << {v_lit};",
-            f"  vegam::Vector amax({dof}); amax << {a_lit};",
-            f"  vegam::Vector jmax({dof}); jmax << {j_lit};",
-            "  vegam::algorithm::WaypointSolver solver;",
-            "  auto result = solver.solve(wps, vmax, amax, jmax);",
-            "  std::cout << (result.trajectory ? result.trajectory->duration() : -1.0) << '\n';",
-            "  return 0;",
-            "}",
-        ])
+    if sp.get("algorithm") == "zuegig":
+        return _build_zuegig_reproducer(sp)
     lines = [
         "import numpy as np",
         "import vegam",
@@ -598,11 +639,19 @@ def main() -> int:
     parser.add_argument("--engine", choices=("cpp", "py"), default=None, help="Override execution engine (cpp or py).")
     parser.add_argument("--json", action="store_true", help="Emit full specimen JSON.")
     parser.add_argument("--preset", choices=("fast", "strict"), default=None, help="Override PlanOptions preset (fast or strict).")
+    parser.add_argument("--planner", choices=("mixed", "toppra3", "zuegig"), default=None, help="C++ suite run to take the case from (default: mixed, which draws TOPPRA or TOPPRA3).")
     parser.add_argument("--repro", action="store_true", help="Emit a standalone Python reproducer script.")
     args = parser.parse_args()
 
+    dataset = args.dataset
+    if args.planner is not None:
+        suffix = "" if args.planner == "mixed" else f"-{args.planner}"
+        dataset = f"extended-1m{suffix}"
+        if args.preset == "strict" and f"{dataset}-strict" in DATASETS:
+            dataset += "-strict"
+
     try:
-        ref = parse_case_ref(args.case_id, dataset=args.dataset, default_engine=args.engine)
+        ref = parse_case_ref(args.case_id, dataset=dataset, default_engine=args.engine)
         if args.preset is not None:
             ref["strict"] = args.preset == "strict"
         sp = run_case_specimen(ref)

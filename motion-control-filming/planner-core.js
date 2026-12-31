@@ -1,5 +1,6 @@
 import { ik, robotChain, buildVegamChain, linkPoses, DOF } from '../inspection/robot.js';
 import { frameFrom, LIMITS } from '../inspection/cell.js';
+import { planWaypoints } from '../shared/zuegig.js';
 import {
   MILK, FALL_TIME, SENSOR, FOCAL_LENGTH, PIXEL_LIMIT,
   ANGULAR_SPEED_LIMIT, CAMERA_JERK_LIMIT, SAMPLE_DT,
@@ -25,7 +26,7 @@ export function shotPath(vegam) {
     seed = solve.q;
     return Array.from(seed);
   });
-  return { path: vegam.Path.cubicSpline(joints, DOF, 'not-a-knot', samples), samples };
+  return { path: vegam.Path.cubicSpline(joints, DOF, 'not-a-knot', samples), samples, joints };
 }
 
 // SO(3) geodesic angular speed between adjacent camera transforms (row-major 4x4).
@@ -39,7 +40,7 @@ function rotAngle(A, B) {
 }
 
 export function createFilmPlanner(vegam) {
-  const { path, samples } = shotPath(vegam);
+  const { path, samples, joints } = shotPath(vegam);
   const model = vegam.RobotModel.fromChain(robotChain());
   const chain = buildVegamChain(vegam);
   const camera = new vegam.Camera(model, {
@@ -62,8 +63,10 @@ export function createFilmPlanner(vegam) {
   jointLimits.jointAcceleration(LIMITS.acceleration);
   jointLimits.jointJerk(LIMITS.jerk);
 
-  function solve(constraintSet, duration, measure) {
-    const result = vegam.plan(path, constraintSet, { algorithm: 'toppra3', gridpoints: samples, duration });
+  function solve(constraintSet, duration, measure, planner = 'toppra3') {
+    const result = planner === 'zuegig'
+      ? planWaypoints(vegam, joints, DOF, constraintSet, { positions: samples, duration })
+      : vegam.plan(path, constraintSet, { algorithm: 'toppra3', gridpoints: samples, duration });
     try {
       if (!result.ok) throw new Error(result.message);
       const { trajectory } = result;
@@ -108,7 +111,8 @@ export function createFilmPlanner(vegam) {
     }
   }
 
-  let fastestMeta, fastestFull, jointFull;
+  let fastestMeta, fastestFull;
+  const jointFull = {};  // by planner
   return {
     plan(cue) {
       if (!Number.isFinite(cue) || cue <= 0) throw new Error('Enter a positive cue time.');
@@ -120,11 +124,11 @@ export function createFilmPlanner(vegam) {
       const duration = fastestMeta.duration * (feasible ? cue : minimum) / fastestMeta.splash;
       return { ...solve(limits, duration, true), minimum, feasible };
     },
-    planModes(cue) {
+    planModes(cue, planner = 'toppra3') {
       const timed = this.plan(cue);
       fastestFull ??= { ...solve(limits, 0, true), minimum: timed.minimum, feasible: true };
-      jointFull ??= { ...solve(jointLimits, 0, true), minimum: timed.minimum, feasible: true };
-      return { timed, fastest: fastestFull, joint: jointFull };
+      jointFull[planner] ??= { ...solve(jointLimits, 0, true, planner), minimum: timed.minimum, feasible: true };
+      return { timed, fastest: fastestFull, joint: jointFull[planner] };
     },
     delete() {
       jointLimits.delete();

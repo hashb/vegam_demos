@@ -13,10 +13,14 @@
 // limits while carrying, a speed limit on the linear moves, full speed when
 // empty. Each limit is a vegam constraint scaled by a function of the path
 // position s.
+//
+// `planner: 'zuegig'` plans the same waypoints with zuegig instead of TOPPRA3.
+// It takes the joint limits only, so the Cartesian limits are left out.
 
 import { ik, linearIk, tcpPose, translation, column, buildVegamChain, DOF } from './kinematics.js';
 import { obstacles, TOTES, toteRim, HOME } from './cell.js';
 import { createVampCollision } from './vamp-collision.js';
+import { onWaypoints, planWaypoints } from '../shared/zuegig.js';
 
 const OFF = 100;  // scale of a limit that is switched off on part of the path
 const DOWN = [0, 0, -1];
@@ -338,11 +342,13 @@ export function createPlanner({ vegam, vamp, limits }) {
     if (s.jointVelocity) c.jointVelocity(lim.velocity);
     if (s.jointAcceleration) c.jointAcceleration(lim.acceleration);
     const jerkLimited = s.mode !== 'toppra';
+    const zuegig = jerkLimited && s.planner === 'zuegig';
     if (jerkLimited && s.jointJerk) {
       const k = s.carryJerkScale;
       if (k !== 1 && labels.some((l) => l.carry)) {
         const z = [[s0, s1, 1], ...segZones(sPos, labels, (l) => l.carry, k)];
-        c.jointJerk(lim.jerk, schedule(z, s0, s1));
+        const scale = schedule(z, s0, s1);
+        c.jointJerk(lim.jerk, zuegig ? onWaypoints(scale, sPos) : scale);
       } else {
         c.jointJerk(lim.jerk);
       }
@@ -360,14 +366,16 @@ export function createPlanner({ vegam, vamp, limits }) {
       releaseZone = [sr - before, sr + after];
       speedZones.push([...releaseZone, s.releaseSpeed.limit]);
     }
-    if (speedZones.length) c.toolVelocityNorm(chain, 1.0, schedule(speedZones, s0, s1));
+    if (speedZones.length && !zuegig) c.toolVelocityNorm(chain, 1.0, schedule(speedZones, s0, s1));
     const carryZones = segZones(sPos, labels, (l) => l.carry, 1);
-    if (s.carryTcpAcceleration.on && carryZones.length)
+    if (s.carryTcpAcceleration.on && carryZones.length && !zuegig)
       c.toolAccelerationNorm(chain, s.carryTcpAcceleration.limit, schedule(carryZones, s0, s1));
-    if (jerkLimited && s.carryTcpJerk.on && carryZones.length)
+    if (jerkLimited && s.carryTcpJerk.on && carryZones.length && !zuegig)
       c.toolJerkNorm(chain, s.carryTcpJerk.limit, schedule(carryZones, s0, s1));
 
-    const r = vegam.plan(path, c, { algorithm: jerkLimited ? 'toppra3' : 'toppra' });
+    const r = zuegig
+      ? planWaypoints(vegam, flat, DOF, c, { positions: sPos, maxPathDeviation: s.tolerance })
+      : vegam.plan(path, c, { algorithm: jerkLimited ? 'toppra3' : 'toppra' });
     c.delete();
     path.delete();
     if (!r.ok) {

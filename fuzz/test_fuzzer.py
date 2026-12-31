@@ -34,15 +34,12 @@ def _find_cpp_bin() -> Path | None:
 
 
 def test_c2_slow_bimanual_action_chunk_seeds() -> None:
-    for seed in [21561223, 21561225]:
+    # v0.0.6 stretched the first two by more than 5% to meet the limits. v0.0.7 does not need to.
+    for seed in [21561223, 21561225, 21561281, 21561267]:
         report, _ = _gen_bimanual_and_action_chunks(seed)
         assert report["outcome"] == "PASS", f"seed {seed}: {report}"
-        assert report["time_scaling"] > 1.05, f"seed {seed}: {report['time_scaling']}"
-        assert report["slow_trajectory"] is True, f"seed {seed} was not counted as slow"
-    for seed in [21561281, 21561267]:
-        report, _ = _gen_bimanual_and_action_chunks(seed)
-        assert report["outcome"] == "PASS", f"seed {seed}: {report}"
-        assert report["slow_trajectory"] is (report["time_scaling"] > 1.05)
+        assert report["time_scaling"] <= 1.05, f"seed {seed}: {report['time_scaling']}"
+        assert report["slow_trajectory"] is False
 
 
 def test_c4_python_all_invalid_modes_pass() -> None:

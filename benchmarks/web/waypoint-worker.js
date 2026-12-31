@@ -1,4 +1,4 @@
-// A dense waypoint solve can take a second. Keep it off the animation thread.
+// Dense waypoints take zuegig several milliseconds. Keep them off the animation thread.
 import createVegam from '../../wasm/vegam/vegam.js';
 import {waypointReplay} from './motion.js';
 

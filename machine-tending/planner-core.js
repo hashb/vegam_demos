@@ -1,4 +1,5 @@
 import { DEFAULT_LIMITS, HOME } from '../bin-picking/cell.js';
+import { planWaypoints } from '../shared/zuegig.js';
 import { DOF, buildVegamChain, ik, linearIk } from '../bin-picking/kinematics.js';
 import { createVampCollision } from '../bin-picking/vamp-collision.js';
 import { UR5_TORQUE_LIMITS } from '../ext/robots/ur5.js';
@@ -147,7 +148,10 @@ export function createPlanner({ vegam, vamp }) {
     };
   }
 
-  function timeMove(move, duration, includeMinimum = false) {
+  // `planner` 'zuegig' plans through the waypoints with the joint limits only:
+  // torque and TCP speed are then measured, not limited.
+  function timeMove(move, duration, planner, includeMinimum = false) {
+    const zuegig = planner === 'zuegig';
     const path = vegam.Path.blendedWaypoints(move.flat, DOF, BLEND);
     const limits = new vegam.Constraints();
     let minimum, timed;
@@ -157,16 +161,23 @@ export function createPlanner({ vegam, vamp }) {
       limits.jointVelocity(DEFAULT_LIMITS.velocity);
       limits.jointAcceleration(DEFAULT_LIMITS.acceleration);
       limits.jointJerk(DEFAULT_LIMITS.jerk);
-      limits.jointTorque(model, UR5_TORQUE_LIMITS);
-      limits.toolVelocityNorm(chain, spans.length ? slowSpeed : freeSpeed, scaleFor(spans, start, end, slowSpeed, freeSpeed));
-      limits.toolAccelerationNorm(chain, spans.length ? slowAcceleration : freeAcceleration,
-        scaleFor(spans, start, end, slowAcceleration, freeAcceleration));
+      if (!zuegig) {
+        limits.jointTorque(model, UR5_TORQUE_LIMITS);
+        limits.toolVelocityNorm(chain, spans.length ? slowSpeed : freeSpeed, scaleFor(spans, start, end, slowSpeed, freeSpeed));
+        limits.toolAccelerationNorm(chain, spans.length ? slowAcceleration : freeAcceleration,
+          scaleFor(spans, start, end, slowAcceleration, freeAcceleration));
+      }
 
       const options = { cycleTime: CONTROLLER_TICK };
-      minimum = vegam.plan(path, limits, options);
+      const solve = (extra) => (zuegig
+        ? planWaypoints(vegam, move.flat, DOF, limits, {
+          ...options, ...extra, positions: path.waypointPositions(), maxPathDeviation: BLEND,
+        })
+        : vegam.plan(path, limits, { ...options, ...extra }));
+      minimum = solve();
       if (!minimum.ok) throw new Error(`${move.name}: ${minimum.status} ${minimum.message}`);
       if (duration > minimum.duration) {
-        timed = vegam.plan(path, limits, { ...options, duration });
+        timed = solve({ duration });
         if (!timed.ok) throw new Error(`${move.name}: ${timed.status} ${timed.message}`);
       }
       const primary = samplePlan(timed ?? minimum, spans, minimum.duration);
@@ -215,7 +226,7 @@ export function createPlanner({ vegam, vamp }) {
   }
 
   function planCycle(settings = {}) {
-    const { mass, machineCycle } = { ...DEFAULT_SETTINGS, ...settings };
+    const { mass, machineCycle, planner } = { ...DEFAULT_SETTINGS, ...settings };
     if (!Number.isFinite(mass) || mass < MASS_RANGE[0] || mass > MASS_RANGE[1] ||
         !Number.isFinite(machineCycle) || machineCycle < CYCLE_RANGE[0] || machineCycle > CYCLE_RANGE[1]) {
       throw new Error('Mass or CNC cycle time is outside the demo range');
@@ -223,13 +234,13 @@ export function createPlanner({ vegam, vamp }) {
     geometry ??= buildGeometry();
     const raw = geometry.map((move) => {
       setBlank(model, move.loaded ? mass : 0);
-      return timeMove(move, move.shutter ? machineCycle + 2 * DOOR_TIME : 0);
+      return timeMove(move, move.shutter ? machineCycle + 2 * DOOR_TIME : 0, planner);
     });
     return assembleCycle(raw, mass, machineCycle, true);
   }
 
   function planModes(settings = {}) {
-    const { mass, machineCycle } = { ...DEFAULT_SETTINGS, ...settings };
+    const { mass, machineCycle, planner } = { ...DEFAULT_SETTINGS, ...settings };
     if (!Number.isFinite(mass) || mass < MASS_RANGE[0] || mass > MASS_RANGE[1] ||
         !Number.isFinite(machineCycle) || machineCycle < CYCLE_RANGE[0] || machineCycle > CYCLE_RANGE[1]) {
       throw new Error('Mass or CNC cycle time is outside the demo range');
@@ -239,11 +250,11 @@ export function createPlanner({ vegam, vamp }) {
     for (const move of geometry) {
       setBlank(model, move.loaded ? mass : 0);
       if (move.shutter) {
-        const { primary, fastest } = timeMove(move, machineCycle + 2 * DOOR_TIME, true);
+        const { primary, fastest } = timeMove(move, machineCycle + 2 * DOOR_TIME, planner, true);
         pacedRaw.push(primary);
         rushRaw.push(fastest);
       } else {
-        const res = timeMove(move, 0);
+        const res = timeMove(move, 0, planner);
         pacedRaw.push(res);
         rushRaw.push(res);
       }

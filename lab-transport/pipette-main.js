@@ -1,3 +1,4 @@
+import { createPlannerSwitch } from '../shared/planner-switch.js';
 import { DOF } from '../bin-picking/kinematics.js';
 import { bindTrack, createChart, cssVar, drawOverlays, sampleIndexAt } from '../shared/plots.js';
 import { ASPIRATE_SECONDS, DISPENSE_SECONDS, PIPETTE } from './pipette-cell.js';
@@ -19,7 +20,7 @@ $('tip-jerk-value').textContent = `${control.value} m/s³`;
 let scene = null, profiles = null, mode = 'protected';
 let time = 0, hold = 0, playback = 1;
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-let lastFrame = -1, lastPathKey = null, request = 0, busy = false, requestedCap, delay;
+let lastFrame = -1, lastPathKey = null, request = 0, busy = false, requestedCap, requestedPlanner, delay;
 let plotTransfer = null, plotOther = null;
 
 const phaseButtons = Object.entries(PHASE_NAMES).map(([key, label]) => {
@@ -240,13 +241,21 @@ for (const btn of document.querySelectorAll('#modes button')) {
   btn.addEventListener('click', () => selectMode(btn.dataset.mode));
 }
 
+const plannerSwitch = createPlannerSwitch({
+  modes: ['baseline'],
+  note: 'zuegig plans the joint-limited moves. It cannot limit the tip jerk, so TOPPRA3 still plans that column.',
+  onChange: requestPlan,
+});
+plannerSwitch.sync();
+
 function requestPlan() {
   if (busy) return;
   busy = true;
   requestedCap = Number(control.value);
-  $('note').textContent = profiles ? 'Replanning with updated tip jerk cap…' : '';
+  requestedPlanner = plannerSwitch.planner;
+  $('note').textContent = profiles ? 'Replanning…' : '';
   if (!profiles) $('status').textContent = 'Planning pipette motion…';
-  worker.postMessage({ id: ++request, cap: requestedCap });
+  worker.postMessage({ id: ++request, cap: requestedCap, planner: requestedPlanner });
 }
 
 control.addEventListener('input', () => {
@@ -266,7 +275,7 @@ $('settings').addEventListener('reset', () => {
 worker.onmessage = ({ data }) => {
   if (data.id !== request) return;
   busy = false;
-  if (Number(control.value) !== requestedCap) { requestPlan(); return; }
+  if (Number(control.value) !== requestedCap || plannerSwitch.planner !== requestedPlanner) { requestPlan(); return; }
   if (data.error) { $('insight').textContent = data.error; return; }
   const first = !profiles;
   profiles = data.profiles;

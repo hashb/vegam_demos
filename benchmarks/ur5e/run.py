@@ -223,7 +223,7 @@ def measure(workers, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--outputs", nargs="+", choices=list(OUTPUTS), default=list(OUTPUTS))
-    parser.add_argument("--reps", type=int, default=20)
+    parser.add_argument("--reps", type=int, default=100)
     parser.add_argument("--warmups", type=int, default=3)
     parser.add_argument("--stock", type=Path, default=Path("build/stock"))
     parser.add_argument("--optimized", type=Path, default=Path("build/optimized"))

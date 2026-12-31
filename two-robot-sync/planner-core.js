@@ -1,4 +1,5 @@
 import { DEFAULT_LIMITS, HOME } from '../bin-picking/cell.js';
+import { planWaypoints } from '../shared/zuegig.js';
 import { DOF, ik, tcpPose } from '../bin-picking/kinematics.js';
 import {
   ARM_A_BASE, ARM_B_BASE, CONTROLLER_TICK, DEFAULT_SETTINGS, PANEL, RANGES,
@@ -102,15 +103,17 @@ function limits12For(vegam, scaleB) {
   return l;
 }
 
-function planSingle(vegam, flat, dof, blend, limits, duration = null) {
+function planSingle(vegam, flat, dof, blend, limits, planner, duration = null) {
   const path = vegam.Path.blendedWaypoints(flat, dof, blend);
   let res;
   try {
     const opts = { cycleTime: CONTROLLER_TICK };
     if (duration != null) opts.duration = duration;
-    res = vegam.plan(path, limits, opts);
-    if (!res.ok) throw new Error(`${res.status}: ${res.message}`);
     const knots = path.waypointPositions();
+    res = planner === 'zuegig'
+      ? planWaypoints(vegam, flat, dof, limits, { ...opts, positions: knots, maxPathDeviation: blend })
+      : vegam.plan(path, limits, opts);
+    if (!res.ok) throw new Error(`${res.status}: ${res.message}`);
     const [s0, s1] = path.interval();
     return { path, res, knots, s0, s1 };
   } catch (err) {
@@ -190,7 +193,7 @@ export function createDualArmPlanner(vegam) {
       const settings = { ...DEFAULT_SETTINGS, ...input };
       validate(settings);
       const scaleB = settings.armBSpeed / 100;
-      const blend = settings.blend;
+      const { blend, planner } = settings;
 
       const limA = limitsFor(vegam, 1.0);
       const limB = limitsFor(vegam, scaleB);
@@ -198,8 +201,8 @@ export function createDualArmPlanner(vegam) {
 
       try {
         // 1) Independent time-optimal plans on the full blended path
-        const indA = planSingle(vegam, geom.flatA, DOF, blend, limA);
-        const indB = planSingle(vegam, geom.flatB, DOF, blend, limB);
+        const indA = planSingle(vegam, geom.flatA, DOF, blend, limA, planner);
+        const indB = planSingle(vegam, geom.flatB, DOF, blend, limB, planner);
         let independent, endSynced;
         try {
           const indDur = Math.max(indA.res.duration, indB.res.duration);
@@ -219,10 +222,10 @@ export function createDualArmPlanner(vegam) {
           let stretchA = null, stretchB = null;
           try {
             const useA = indA.res.duration < targetDur - 1e-4
-              ? (stretchA = planSingle(vegam, geom.flatA, DOF, blend, limA, targetDur))
+              ? (stretchA = planSingle(vegam, geom.flatA, DOF, blend, limA, planner, targetDur))
               : indA;
             const useB = indB.res.duration < targetDur - 1e-4
-              ? (stretchB = planSingle(vegam, geom.flatB, DOF, blend, limB, targetDur))
+              ? (stretchB = planSingle(vegam, geom.flatB, DOF, blend, limB, planner, targetDur))
               : indB;
             const eA = sampleOnGrid(useA.res.trajectory, useA.res.duration, useA.s0, useA.s1, endT, DOF);
             const eB = sampleOnGrid(useB.res.trajectory, useB.res.duration, useB.s0, useB.s1, endT, DOF);
@@ -257,16 +260,16 @@ export function createDualArmPlanner(vegam) {
           const flatA = geom.segWpsA[k].flat();
           const flatB = geom.segWpsB[k].flat();
           const segBlend = Math.min(blend, 0.03);
-          const rawA = planSingle(vegam, flatA, DOF, segBlend, limA);
-          const rawB = planSingle(vegam, flatB, DOF, segBlend, limB);
+          const rawA = planSingle(vegam, flatA, DOF, segBlend, limA, planner);
+          const rawB = planSingle(vegam, flatB, DOF, segBlend, limB, planner);
           let stA = null, stB = null;
           try {
             const segDur = Math.max(rawA.res.duration, rawB.res.duration);
             const useA = rawA.res.duration < segDur - 1e-4
-              ? (stA = planSingle(vegam, flatA, DOF, segBlend, limA, segDur))
+              ? (stA = planSingle(vegam, flatA, DOF, segBlend, limA, planner, segDur))
               : rawA;
             const useB = rawB.res.duration < segDur - 1e-4
-              ? (stB = planSingle(vegam, flatB, DOF, segBlend, limB, segDur))
+              ? (stB = planSingle(vegam, flatB, DOF, segBlend, limB, planner, segDur))
               : rawB;
 
             segmentNotes.push({
@@ -315,7 +318,7 @@ export function createDualArmPlanner(vegam) {
         );
 
         // 4) Coupled 12-DOF: one 12-joint blended path with shared limits!
-        const c12 = planSingle(vegam, geom.flat12, 12, blend, lim12);
+        const c12 = planSingle(vegam, geom.flat12, 12, blend, lim12, planner);
         let coupled;
         try {
           const cDur = c12.res.duration;

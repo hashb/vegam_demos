@@ -6,7 +6,7 @@ const moves = {
 };
 
 export const grids = [41, 81, 161, 321, 481, 641, 801];
-export const waypointCounts = [5, 9, 11];
+export const waypointCounts = [5, 9, 11, 21, 41];
 export const jerkLimit = 200;
 const uniform = n => Array.from({length: n}, (_, i) => i / (n - 1));
 const clamp = t => Math.max(0, Math.min(1, t));
@@ -115,18 +115,24 @@ export function replay(vegam, move, count, jerk, strict = false) {
 }
 
 // Use equally spaced poses from the same input, including both endpoints.
-// WaypointSolver has no path coordinate for a varying limit schedule.
+// zuegig plans the motion between them, so the limits stay constant.
 export function waypointReplay(vegam, move, count) {
   if (!waypointCounts.includes(count)) throw new Error('Unsupported waypoint count');
   const stride = 40 / (count - 1);
   const poses = transfer(move).filter((_, i) => Math.floor(i / 6) % stride === 0);
-  const limits = value => Array(6).fill(value);
-  const {trajectory, duration, computeTime, waypointTimes} = vegam.solveWaypoints(
-    poses, 6, limits(Math.PI), limits(15), limits(jerkLimit));
+  const limits = new vegam.Constraints();
+  let result;
   try {
-    return {...trajectory.sample(0.002), duration, ms: computeTime * 1000, waypointTimes};
+    limits.jointVelocity(Array(6).fill(Math.PI));
+    limits.jointAcceleration(Array(6).fill(15));
+    limits.jointJerk(Array(6).fill(jerkLimit));
+    result = vegam.planWaypoints(poses, 6, limits);
+    if (!result.ok) throw new Error(result.message || result.status);
+    const {trajectory, duration, computeTime} = result;
+    return {...trajectory.sample(0.002), duration, ms: computeTime * 1000, waypointTimes: trajectory.waypointTimes()};
   } finally {
-    trajectory.delete();
+    result?.trajectory?.delete();
+    limits.delete();
   }
 }
 

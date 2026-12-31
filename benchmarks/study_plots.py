@@ -24,7 +24,7 @@ STYLES = {
     "TOPPRA3 + enforcement": ("#1463b0", "D"),
     "RuckigCloud": ("#bb481d", "^"),
     "TOPPRA3 + deviation": ("#1463b0", "D"),
-    "WaypointSolver": ("#1463b0", "D"),
+    "zuegig": ("#1463b0", "D"),
 }
 
 

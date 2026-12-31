@@ -28,7 +28,7 @@ from fuzz.run_case import (  # noqa: E402
 )
 
 _CACHE_MAX = 256
-_CACHE: OrderedDict[tuple[str, bool, str, int], dict[str, Any]] = OrderedDict()
+_CACHE: OrderedDict[tuple[str, bool, str, str, int], dict[str, Any]] = OrderedDict()
 _CACHE_LOCK = threading.Lock()
 
 _FAILURES: dict[str, list[dict[str, Any]]] = {}
@@ -110,10 +110,9 @@ def _load_failures(dataset: str) -> list[dict[str, Any]]:
 
 
 def _get_cached_case(ref_info: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-    strict = bool(
-        ref_info.get("strict", DATASETS.get(ref_info.get("dataset") or "", {}).get("strict", False))
-    )
-    key = (ref_info["engine"], strict, ref_info["family"], int(ref_info["seed"]))
+    cfg = DATASETS.get(ref_info.get("dataset") or "", {})
+    strict = bool(ref_info.get("strict", cfg.get("strict", False)))
+    key = (ref_info["engine"], strict, cfg.get("planner", "mixed"), ref_info["family"], int(ref_info["seed"]))
     with _CACHE_LOCK:
         hit = _CACHE.get(key)
         if hit is not None:

@@ -120,21 +120,56 @@ def test_cpp_reproducer_matches_duration() -> None:
         status, repro_dur = _run_repro(sp)
         assert status.endswith("OK"), f"cpp:{fam}:{seed} repro failed: {status}"
         assert repro_dur is not None
-        tol = max(1e-3 * orig_dur, 1e-5)
+        # A rounding difference between the two builds can settle the smoothing of a noisy
+        # path on another curve within its tolerance.
+        rel = 0.2 if sp["path_type"] == "spline_smoothed" else 1e-3
+        tol = max(rel * orig_dur, 1e-5)
         assert abs(repro_dur - orig_dur) <= tol, (
             f"cpp:{fam}:{seed} duration mismatch: orig={orig_dur:.6f}s repro={repro_dur:.6f}s"
         )
 
 
-def test_cpp_waypoint_solver_reproducer_emits_cpp_snippet() -> None:
+def test_zuegig_reproducer_matches_duration() -> None:
     cpp_bin = _find_cpp_bin()
     if cpp_bin is None:
         pytest.skip("vegam_fuzz_1m binary not built")
-    raw = subprocess.check_output([str(cpp_bin), "--case", "waypoint_solver:1000"], text=True)
-    sp = json.loads(raw)
-    script = build_python_reproducer(sp)
-    assert "WaypointSolver" in script
-    assert "vegam.plan(" not in script
+    # The last two are from the zuegig family, without the settings that a saved case leaves out
+    for ref in (
+        "hairpin_reversals:1001",
+        "path_varying_limits:1000",
+        "target_duration_sd:1001",
+        "position_bounded_blending:1000",
+        "zuegig:1005",
+        "zuegig:1011",
+    ):
+        # The zuegig family is part of the mixed run only
+        planner = "mixed" if ref.startswith("zuegig:") else "zuegig"
+        raw = subprocess.check_output([str(cpp_bin), "--case", ref, "--planner", planner], text=True)
+        sp = json.loads(raw)
+        assert sp["outcome"] == "PASS", ref
+        assert sp["algorithm"] == "zuegig", ref
+        assert "vegam.plan_waypoints(" in build_python_reproducer(sp)
+        orig_dur = float(sp["native"]["duration_s"])
+        status, repro_dur = _run_repro(sp)
+        assert status.endswith("OK"), f"{ref} repro failed: {status}"
+        assert repro_dur is not None
+        assert abs(repro_dur - orig_dur) <= max(1e-3 * orig_dur, 1e-5), (
+            f"{ref} duration mismatch: orig={orig_dur:.6f}s repro={repro_dur:.6f}s"
+        )
+
+
+def test_case_refs_keep_the_planner_dataset() -> None:
+    from fuzz.run_case import DATASETS, parse_case_ref
+
+    for dataset, cfg in DATASETS.items():
+        if cfg["engine"] != "cpp":
+            continue
+        # The seeds of a family do not depend on which families a run includes
+        ref = parse_case_ref("monotonicity_and_invariance#0", dataset=dataset)
+        assert ref["seed"] == 20261221 + 15 * 10_000_000, dataset
+        assert parse_case_ref(ref["case_id"], dataset=dataset)["dataset"] == dataset
+        other = parse_case_ref("py:hairpin_reversals:1001", dataset=dataset)
+        assert other["dataset"] == ("standard-strict" if cfg["strict"] else "standard")
 
 
 def test_python_strict_reproducer_matches_duration() -> None:

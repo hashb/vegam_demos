@@ -21,6 +21,7 @@
 //   stop:  stop and go: the robot stops at each capture, waits for the
 //          vibration to settle and takes the image. Rest-to-rest plans.
 
+import { planWaypoints } from '../shared/zuegig.js';
 import { ik, cameraPose, translation, robotChain, buildVegamChain, DOF } from './robot.js';
 import { CAPTURES, HOME_VIEW, INTRINSICS, LIMITS, SEED, BOARD_TOP, viewPose, frameFrom } from './cell.js';
 
@@ -156,11 +157,11 @@ export function createPlanner({ vegam }) {
 
   const windowOf = (cap, s, sEnd) => [Math.max(0, cap.s - s.window), Math.min(sEnd, cap.s + s.window)];
 
-  function addLimits(c, mode, tour, s, range = null) {
+  function addLimits(c, mode, tour, s, zuegig = false) {
     c.jointVelocity(LIMITS.velocity);
     c.jointAcceleration(LIMITS.acceleration);
     c.jointJerk(LIMITS.jerk);
-    c.toolAccelerationNorm(chain, s.cameraAcceleration);
+    if (!zuegig) c.toolAccelerationNorm(chain, s.cameraAcceleration);
     if (mode === 'stop') return;
     const sEnd = tour.S.at(-1);
     if (mode === 'image') {
@@ -209,13 +210,17 @@ export function createPlanner({ vegam }) {
   // One solve over samples [i0, i1] of the tour.
   function solve(tour, mode, s, i0 = 0, i1 = tour.Q.length - 1) {
     const Q = tour.Q.slice(i0, i1 + 1), S = tour.S.slice(i0, i1 + 1).map((v) => v - tour.S[i0]);
+    // zuegig has only joint limits, so it can plan stop and go, without the camera acceleration limit.
+    const zuegig = mode === 'stop' && s.planner === 'zuegig';
     const path = vegam.Path.cubicSpline(Q.flat(), DOF, 'not-a-knot', S);
     const c = new vegam.Constraints();
     try {
       const sub = i0 === 0 && i1 === tour.Q.length - 1 ? tour : { S };
-      addLimits(c, mode, sub, s);
+      addLimits(c, mode, sub, s, zuegig);
       const grid = mode === 'stop' ? gridOf({ S }, s, mode) : gridOf(tour, s, mode);
-      const r = vegam.plan(path, c, { algorithm: 'toppra3', gridpoints: grid });
+      const r = zuegig
+        ? planWaypoints(vegam, Q.flat(), DOF, c, { positions: S })
+        : vegam.plan(path, c, { algorithm: 'toppra3', gridpoints: grid });
       if (!r.ok) {
         r.trajectory?.delete();
         throw new Error(`${mode}: ${r.status} ${r.message}`);

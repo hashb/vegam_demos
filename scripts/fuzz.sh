@@ -7,12 +7,18 @@ mode=${1:-all}
 shift || true
 case "$mode" in
   all|quick|plots|both|both-quick|1m|1m-quick|1m-plots|1m-both|1m-both-quick|all-both|serve|case) ;;
-  *) echo "Usage: bash scripts/fuzz.sh [all|quick|plots|both|both-quick|1m|1m-quick|1m-plots|1m-both|1m-both-quick|all-both|serve|case] [--preset fast|strict] [--publish]" >&2; exit 2 ;;
+  *) echo "Usage: bash scripts/fuzz.sh [all|quick|plots|both|both-quick|1m|1m-quick|1m-plots|1m-both|1m-both-quick|all-both|serve|case] [--preset fast|strict] [--planner mixed|toppra3|zuegig] [--publish]" >&2; exit 2 ;;
 esac
 
 publish=0
 preset="fast"
+planner="mixed"
 pass_args=()
+if [[ "$mode" == case || "$mode" == serve ]]; then
+  # run_case.py and serve.py parse their own options
+  pass_args=("$@")
+  set --
+fi
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --publish)
@@ -21,6 +27,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --preset)
       preset="${2:-}"
+      shift 2
+      ;;
+    --planner)
+      planner="${2:-}"
       shift 2
       ;;
     *)
@@ -33,6 +43,17 @@ case "$preset" in
   fast|strict) ;;
   *) echo "Invalid --preset '$preset' (expected fast or strict)." >&2; exit 2 ;;
 esac
+# The native suite can plan every family that fits with one planner. The Python suite
+# has no such option: it always uses TOPPRA and TOPPRA3.
+case "$planner" in
+  mixed) planner_suffix="" ;;
+  toppra3|zuegig) planner_suffix="-$planner" ;;
+  *) echo "Invalid --planner '$planner' (expected mixed, toppra3, or zuegig)." >&2; exit 2 ;;
+esac
+if [[ "$planner" != mixed && "$mode" != 1m* ]]; then
+  echo "--planner is only supported with the 1m modes." >&2
+  exit 2
+fi
 
 export MPLCONFIGDIR="$PWD/build/fuzz/matplotlib" MPLBACKEND=Agg
 
@@ -82,12 +103,14 @@ python_out_dir() {
 
 cpp_out_dir() {
   local p=$1 is_quick=${2:-0}
+  local name="$planner_suffix"
+  if [[ "$p" == strict ]]; then name+="-strict"; fi
   if [[ "$is_quick" == 1 ]]; then
-    if [[ "$p" == strict ]]; then echo "$PWD/build/fuzz/1m-quick-strict"; else echo "$PWD/build/fuzz/1m-quick"; fi
+    echo "$PWD/build/fuzz/1m-quick$name"
   elif [[ "$publish" == 1 ]]; then
-    if [[ "$p" == strict ]]; then echo "$PWD/fuzz/results/extended-1m-strict"; else echo "$PWD/fuzz/results/extended-1m"; fi
+    echo "$PWD/fuzz/results/extended-1m$name"
   else
-    if [[ "$p" == strict ]]; then echo "$PWD/build/fuzz/extended-1m-strict"; else echo "$PWD/build/fuzz/extended-1m"; fi
+    echo "$PWD/build/fuzz/extended-1m$name"
   fi
 }
 
@@ -111,10 +134,10 @@ run_cpp_fuzz() {
   out_dir="$(cpp_out_dir "$p" "$is_quick")"
   local preset_flag="--fast"
   if [[ "$p" == strict ]]; then preset_flag="--strict"; fi
-  echo "Running C++ fuzz (preset=$p, total=$total) -> $out_dir"
+  echo "Running C++ fuzz (planner=$planner, preset=$p, total=$total) -> $out_dir"
   local rc=0
-  "$PWD/build/fuzz/native/vegam_fuzz_1m" --total "$total" "$preset_flag" --output-dir "$out_dir" || rc=$?
-  "$PY" fuzz/finalize_extended.py --dir "$out_dir"
+  "$PWD/build/fuzz/native/vegam_fuzz_1m" --total "$total" "$preset_flag" --planner "$planner" --output-dir "$out_dir" || rc=$?
+  "$PY" fuzz/finalize_extended.py --dir "$out_dir" --planner "$planner"
   return "$rc"
 }
 
@@ -146,7 +169,7 @@ case "$mode" in
     exit "$rc"
     ;;
   1m-plots)
-    in_dir="fuzz/results/extended-1m$([[ "$preset" == strict ]] && echo -strict || true)"
+    in_dir="fuzz/results/extended-1m$planner_suffix$([[ "$preset" == strict ]] && echo -strict || true)"
     mkdir -p "$PWD/build/fuzz/1m-plots"
     "$PY" fuzz/plot_results.py --input-dir "$in_dir" --output-dir build/fuzz/1m-plots
     ;;

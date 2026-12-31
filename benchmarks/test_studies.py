@@ -43,7 +43,7 @@ def test_failed_inputs_count_towards_rates_only():
 
 @pytest.mark.parametrize("study", STUDIES)
 def test_redraw(study, tmp_path):
-    folder = Path(__file__).parent / "results" / "m4-max" / study
+    folder = Path(__file__).parent / "results" / "apple-silicon" / study
     with (folder / "summary.csv").open(newline="") as f:
         rows = list(csv.DictReader(f))
     assert rows and all(float(r["duration_s"]) > 0 and float(r["compute_ms"]) > 0 for r in rows)
@@ -63,7 +63,7 @@ def test_grid_convergence_auto_label(monkeypatch, tmp_path):
         return orig_savefig(self, *args, **kwargs)
 
     monkeypatch.setattr(Figure, "savefig", _capture)
-    folder = Path(__file__).parent / "results" / "m4-max" / "grid_convergence"
+    folder = Path(__file__).parent / "results" / "apple-silicon" / "grid_convergence"
     with (folder / "summary.csv").open(newline="") as f:
         rows = list(csv.DictReader(f))
     rows.extend({**r, "case": "auto"} for r in list(rows) if r["case"] == "50")
@@ -83,7 +83,7 @@ def test_path_blending_caption_conditional_on_300(monkeypatch, tmp_path):
         return orig_savefig(self, *args, **kwargs)
 
     monkeypatch.setattr(Figure, "savefig", _capture)
-    folder = Path(__file__).parent / "results" / "m4-max" / "path_blending"
+    folder = Path(__file__).parent / "results" / "apple-silicon" / "path_blending"
     with (folder / "summary.csv").open(newline="") as f:
         rows = list(csv.DictReader(f))
 

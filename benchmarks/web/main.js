@@ -13,7 +13,7 @@ let progress = 0.60, preview = true, playing = false, advance, frame;
 const presets = [$('preset'), $('studyPreset')].filter(Boolean);
 const activePreset = () => $('preset')?.value || 'fast';
 const isStrict = () => activePreset() === 'strict';
-const studyRoot = () => isStrict() ? 'results/m4-max/strict' : 'results/m4-max';
+const studyRoot = () => isStrict() ? 'results/apple-silicon/strict' : 'results/apple-silicon';
 const studyLinks = [...document.querySelectorAll('.studies a[href^="results/"]')].map(el => ({
   el,
   study: el.getAttribute('href').split('/')[2],
@@ -82,14 +82,14 @@ function redraw() {
 $('joint').onchange = redraw;
 new ResizeObserver(redraw).observe($('traces'));
 
-const waypointMode = () => $('solver').value === 'waypoint';
+const waypointMode = () => $('solver').value === 'zuegig';
 const waypointSlider = $('waypoints');
 let worker;
 
 function showReplay(result) {
   samples = result;
   const ver = solver.version ? ' v' + solver.version() : '';
-  $('status').textContent = samples.waypointTimes ? `Live WASM${ver} · Experimental` : `Live WASM${ver}`;
+  $('status').textContent = `Live WASM${ver}`;
   $('status').classList.add('live');
   $('solve').textContent = samples.ms.toFixed(2) + ' ms';
   $('duration').textContent = samples.duration.toFixed(3) + ' s';
@@ -124,8 +124,8 @@ function run() {
   const move = $('move').value;
   try {
     if (waypoint) {
-      $('liveNote').textContent = 'Experimental · Waypoint Solver chooses the path between ' + count +
-        ' poses with fixed joint limits of π rad/s, 15 rad/s² and 200 rad/s³. Vertical guides mark arrivals. Capped at 11 waypoints (21+ currently fails smoothing on Reach and Cross in v0.0.6).';
+      $('liveNote').textContent = 'zuegig chooses the path between ' + count +
+        ' poses as well as its timing, with fixed joint limits of π rad/s, 15 rad/s² and 200 rad/s³. Vertical guides mark arrivals.';
       worker = new Worker(new URL('./waypoint-worker.js', import.meta.url), {type: 'module'});
       worker.onmessage = ({data}) => {
         worker.terminate();
@@ -133,7 +133,7 @@ function run() {
         if (data.error) failed(data.error);
         else showReplay(data.result);
       };
-      worker.onerror = event => failed(event.message || 'Could not load the waypoint solver.');
+      worker.onerror = event => failed(event.message || 'Could not load zuegig.');
       worker.postMessage({move, count});
       return;
     }
@@ -217,7 +217,7 @@ gridSlider.oninput = () => setGrid(gridSlider.value);
 updateStudyLinks();
 setGrid(gridSlider.value);
 
-summary('ur5e/results/m4-max/scaling.csv').then(rows => {
+summary('ur5e/results/apple-silicon/scaling.csv').then(rows => {
   timings = rows;
   recorded();
 }).catch(error => { $('bars').textContent = error.message; });

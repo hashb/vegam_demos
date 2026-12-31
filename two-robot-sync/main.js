@@ -1,3 +1,4 @@
+import { createPlannerSwitch } from '../shared/planner-switch.js';
 import { bindTrack, createChart, cssVar, drawOverlays } from '../shared/plots.js';
 import { DEFAULT_SETTINGS, PANEL, RANGES } from './cell.js';
 import { createScene } from './scene.js';
@@ -147,10 +148,16 @@ bindTrack(els.track, () => currentProfile()?.duration || 0, seek);
 const scene = await createScene(els.scene);
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 
+const plannerSwitch = createPlannerSwitch({
+  note: 'zuegig plans every mode, the 12-joint one included. Its motion leaves the straight joint path between waypoints, by up to the corner blend, so the panel error changes.',
+  onChange: requestPlan,
+});
+
 function readSettings() {
   return {
     armBSpeed: Number(controls.armBSpeed.input.value),
     blend: Number(controls.blend.input.value),
+    planner: plannerSwitch.planner,
   };
 }
 

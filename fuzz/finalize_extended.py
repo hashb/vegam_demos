@@ -18,15 +18,44 @@ from fuzz.explain import enrich_directory  # noqa: E402
 from fuzz.issues import ISSUE_MAP, ISSUES, REPOS  # noqa: E402
 from fuzz.plot_results import plot_all  # noqa: E402
 
+# Family order in ../vegam/tests/fuzz/families.hpp. The seeds of a family start at
+# base_seed + its place in this list * SEED_STRIDE, whichever families a run includes.
+FAMILY_ORDER = (
+    "hairpin_reversals",
+    "micro_motions",
+    "stationary_and_duplicates",
+    "singularity_jumps",
+    "dense_smooth_knots",
+    "limit_overshoot_enforcement",
+    "scaling_and_stiff_ratios",
+    "boundary_acceleration_vibration",
+    "franka_1khz_cycle_quantize",
+    "path_varying_limits",
+    "cartesian_tool_and_redundant",
+    "dynamic_torque_and_rate",
+    "target_duration_sd",
+    "bimanual_and_action_chunks",
+    "position_bounded_blending",
+    "monotonicity_and_invariance",
+    "adversarial_invalid_inputs",
+    "toppra_vs_toppra3_parity",
+    "zuegig",
+    "cartesian_6dof_flips",
+)
+SEED_STRIDE = 10_000_000
 
-def finalize(target_dir: Path, *, plot: bool = True) -> None:
+
+def finalize(target_dir: Path, *, planner: str = "mixed", plot: bool = True) -> None:
     raw_path = target_dir / "raw_summary.json"
     raw = json.loads(raw_path.read_text(encoding="utf-8"))
+
+    raw["meta"]["planner"] = planner
 
     # Enrich families with verified repos & issue links from fuzz/issues.py
     fam_by_id = {}
     for fam in raw["families"]:
         fid = fam["id"]
+        fam["seed_start"] = raw["meta"]["base_seed"] + FAMILY_ORDER.index(fid) * SEED_STRIDE
         matched = [it for it in ISSUES if fid in it["families"]]
         fam["repos"] = sorted({it["repo"] for it in matched})
         fam["issues"] = [
@@ -106,9 +135,10 @@ def finalize(target_dir: Path, *, plot: bool = True) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Finalize C++17 extended fuzz summary.json and plots.")
     parser.add_argument("--dir", type=str, required=True, help="Directory containing raw_summary.json.")
+    parser.add_argument("--planner", choices=("mixed", "toppra3", "zuegig"), default="mixed", help="The --planner of the run.")
     parser.add_argument("--no-plot", action="store_true", help="Skip generating PNG plots.")
     args = parser.parse_args()
-    finalize(Path(args.dir).resolve(), plot=not args.no_plot)
+    finalize(Path(args.dir).resolve(), planner=args.planner, plot=not args.no_plot)
     return 0
 
 

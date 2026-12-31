@@ -2,6 +2,7 @@
 // three ways of limiting the motion at the captures, the main thread plays
 // the active plan, renders the camera images and plots the blur and the
 // limits.
+import { createPlannerSwitch } from '../shared/planner-switch.js';
 import { createScene } from './scene.js';
 import { createPlots, LIMIT_NAMES } from './plots.js';
 import { DEFAULT_SETTINGS, MODES, SAMPLE_DT } from './planner-core.js';
@@ -25,9 +26,15 @@ const TOLERANCE = 1.005;  // blur within 0.5% of the allowed blur counts as shar
 // ---------------------------------------------------------------------------
 // Settings.
 
+const plannerSwitch = createPlannerSwitch({
+  modes: ['stop'],
+  note: 'zuegig plans Stop and go, without the camera acceleration limit. It cannot limit the image or camera speed, so TOPPRA3 still plans the other columns.',
+});
+
 function readSettings() {
   return {
     ...DEFAULT_SETTINGS,
+    planner: plannerSwitch.planner,
     exposure: Number($('exposure').value) / 1e6,
     blur: Number($('blur').value),
     window: Number($('window').value) / 1000,
@@ -48,6 +55,7 @@ function bindPanel(onChange) {
   for (const el of document.querySelectorAll('#settings input')) el.addEventListener('input', changed);
   $('settings').onsubmit = (e) => e.preventDefault();
   $('settings').onreset = () => queueMicrotask(changed);
+  plannerSwitch.onChange = onChange;
   changed();
   clearTimeout(timer);
 }
@@ -320,6 +328,7 @@ async function main() {
     play(next, t0);
   }
   for (const b of document.querySelectorAll('#modes button')) b.onclick = () => setMode(b.dataset.mode);
+  plannerSwitch.sync();
   $('show-path').addEventListener('change', (e) => view.showPath(e.target.checked));
   $('orbit').onclick = () => view.setCamera('orbit');
   $('closeup').onclick = () => view.setCamera('closeup');

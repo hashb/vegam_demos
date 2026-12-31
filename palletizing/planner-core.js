@@ -23,12 +23,16 @@
 //           grip limits. The usual way: every case moves at that speed.
 //   max:    the robot's fastest joint limits, unaware of the payload. It can
 //           ask for more torque than the motors have and pull the case off.
+//
+// fixed and max have joint limits only, so `planner: 'zuegig'` can plan them
+// too. The straight moves then have no speed limit of their own.
 
 import { ik, linearIk, tcpPose, translation, buildVegamChain, DOF } from '../bin-picking/kinematics.js';
 import {
   LIMITS, GRIPPER, PICK_TOP, CASE, placements, robotChain, casePayload, MASS_RANGE, HOME,
 } from './cell.js';
 import { cellBoxes, caseBox, collision } from './collision.js';
+import { planWaypoints } from '../shared/zuegig.js';
 
 export const SAMPLE_DT = 0.004;
 export const DWELL = { pick: 0.2, place: 0.15 };  // s, vacuum on and off
@@ -173,7 +177,12 @@ export function createPlanner({ vegam }) {
     const retBoxes = [...cellBoxes(), ...stack.map((p) => caseBox(p)), caseBox(placement)];
     const ret = clearMove(placement.top, PICK_TOP, { q: qPick }, carry.waypoints.at(-1), z0, false, retBoxes,
       tolerance, 'return');
-    return { carry, ret, placement };
+    // zuegig leaves the checked path, so its motion is checked against these again.
+    return {
+      carry: { ...carry, holding: true, boxes: carryBoxes },
+      ret: { ...ret, holding: false, boxes: retBoxes },
+      placement,
+    };
   }
 
   // Geometry of a cycle, cached: it does not depend on the case mass or the limits.
@@ -224,7 +233,7 @@ export function createPlanner({ vegam }) {
 
   // Joint and tool limits of one move. `k` scales acceleration and jerk
   // (fixed limits); `mass` is the case on the gripper (0 on the return).
-  function addLimits(c, { mode, mass, k, s, model, grip, sPos, labels }) {
+  function addLimits(c, { mode, mass, k, s, model, grip, sPos, labels, zuegig }) {
     const s0 = sPos[0], s1 = sPos.at(-1);
     const kk = mode === 'fixed' ? k : 1;
     c.jointVelocity(LIMITS.velocity);
@@ -232,7 +241,7 @@ export function createPlanner({ vegam }) {
     c.jointJerk(LIMITS.jerk.map((v) => v * kk));
     const zones = [];
     labels.forEach((l, j) => { if (l.linear) zones.push([sPos[j], sPos[j + 1], s.linearSpeed]); });
-    if (zones.length) c.toolVelocityNorm(chain, 1.0, schedule(zones, s0, s1));
+    if (zones.length && !zuegig) c.toolVelocityNorm(chain, 1.0, schedule(zones, s0, s1));
     if (mode === 'torque') {
       c.jointTorque(model, LIMITS.torque);
       if (mass > 0) c.suctionGrip(grip);
@@ -243,23 +252,40 @@ export function createPlanner({ vegam }) {
     return new vegam.SuctionGrip(model, { cups: GRIPPER.cups, pull: s.pull, shear: s.shear });
   }
 
+  // zuegig through the waypoints of `move`. It bounds the distance to the
+  // straight joint segments but checks no collisions: keep closer until clear.
+  function throughWaypoints(flat, c, move, sPos, tolerance) {
+    for (let deviation = tolerance; ; deviation /= 2) {
+      const r = planWaypoints(vegam, flat, DOF, c, { positions: sPos, maxPathDeviation: deviation });
+      if (!r.ok || !move.boxes) return r;
+      const { t, q } = r.trajectory.sample(SAMPLE_DT);
+      if (!t.some((_, i) => collision(Array.from(q.subarray(i * DOF, (i + 1) * DOF)), move.holding, move.boxes))) return r;
+      r.trajectory.delete();
+      if (deviation < tolerance / 50) throw new Error('zuegig found no collision-free motion');
+    }
+  }
+
   // Plan one move and sample it with torque and grip ratios.
   function planMove(move, { mode, mass, k = 1, s, sample = true }) {
-    const path = vegam.Path.blendedWaypoints(move.waypoints.flat(), DOF, s.tolerance);
+    const zuegig = s.planner === 'zuegig' && mode !== 'torque';
+    const flat = move.waypoints.flat();
+    const path = vegam.Path.blendedWaypoints(flat, DOF, s.tolerance);
     const sPos = Array.from(path.waypointPositions());
     const model = robotModel(mass);
     const grip = mass > 0 ? gripFor(model, s) : null;
     const c = new vegam.Constraints();
     try {
-      addLimits(c, { mode, mass, k, s, model, grip, sPos, labels: move.labels });
-      const r = vegam.plan(path, c, { algorithm: 'toppra3' });
+      addLimits(c, { mode, mass, k, s, model, grip, sPos, labels: move.labels, zuegig });
+      const r = zuegig
+        ? throughWaypoints(flat, c, move, sPos, s.tolerance)
+        : vegam.plan(path, c, { algorithm: 'toppra3' });
       if (!r.ok) {
         r.trajectory?.delete();
         throw new Error(`${mode}: ${r.status} ${r.message}`);
       }
       const out = { duration: r.duration, computeTime: r.computeTime };
       if (sample) Object.assign(out, measure(r.trajectory.sample(SAMPLE_DT), model, grip, s));
-      else Object.assign(out, peaks(r.trajectory.sample(0.01), model, grip, s));
+      else Object.assign(out, peaks(r.trajectory.sample(SAMPLE_DT), model, grip, s));
       r.trajectory.delete();
       return out;
     } finally {

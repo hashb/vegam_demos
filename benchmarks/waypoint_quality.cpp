@@ -21,13 +21,23 @@
 namespace {
 using namespace vegam;
 using Clock = std::chrono::steady_clock;
-using algorithm::WaypointResult;
 
 struct Case {
   std::string name;
   Vectors poses;
   Vector v, a, j;
 };
+
+struct WaypointResult {
+  ParameterizerPtr trajectory;
+  Vector waypoint_times;
+};
+
+LinearConstraintPtrs limits(const Case& c) {
+  return {std::make_shared<constraint::JointVelocity>(c.v),
+          std::make_shared<constraint::JointAcceleration>(c.a),
+          std::make_shared<constraint::JointJerk>(c.j)};
+}
 
 Case generate(int dof, int count, bool smooth) {
   Case c;
@@ -50,14 +60,22 @@ Case generate(int dof, int count, bool smooth) {
 WaypointResult retime(const Case& c, bench::Timer& timer, bool strict) {
   auto path = PiecewisePolyPath::cubicSpline(c.poses, Vector::LinSpaced(c.poses.size(), 0, 1),
                                              {BoundaryCond::Clamped, BoundaryCond::Clamped});
-  LinearConstraintPtrs limits{std::make_shared<constraint::JointVelocity>(c.v),
-                              std::make_shared<constraint::JointAcceleration>(c.a),
-                              std::make_shared<constraint::JointJerk>(c.j)};
+  const auto constraints = limits(c);
   const PlanOptions options = strict ? strictPlanOptions() : fastPlanOptions();
   timer.ready = Clock::now();
-  auto result = plan(path, limits, options);
+  auto result = plan(path, constraints, options);
   if (!result.ok()) throw std::runtime_error(result.data.message);
   return {result.trajectory, result.trajectory->timesAtPathPositions(path->waypointPositions())};
+}
+
+// zuegig chooses the motion between the poses as well as its timing, so it has no path,
+// grid or fast/strict preset.
+WaypointResult connect(const Case& c, bench::Timer& timer) {
+  const auto constraints = limits(c);
+  timer.ready = Clock::now();
+  auto result = planWaypoints(c.poses, constraints);
+  if (!result.ok()) throw std::runtime_error(result.data.message);
+  return {result.trajectory, result.trajectory->waypointTimes()};
 }
 
 template <class Evaluate>
@@ -220,12 +238,8 @@ int main(int argc, char** argv) {
         local(c, "TOPPRA3", reps, warmups,
               [&](bench::Timer& timer) { return retime(c, timer, strict); });
       });
-      run("WaypointSolver", [&] {
-        local(c, "WaypointSolver", reps, warmups, [&](bench::Timer& timer) {
-          algorithm::WaypointSolver solver;
-          timer.ready = Clock::now();
-          return solver.solve(c.poses, c.v, c.a, c.j);
-        });
+      run("zuegig", [&] {
+        local(c, "zuegig", reps, warmups, [&](bench::Timer& timer) { return connect(c, timer); });
       });
 #ifdef VEGAM_BENCHMARK_RUCKIG
       if (online) run("RuckigCloud", [&] { cloud(c); });
