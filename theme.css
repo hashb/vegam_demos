@@ -52,3 +52,17 @@
   mask-image: url(assets/brand/vegam-logo-mask-text.svg);
   background: currentColor;
 }
+
+/* TOPPRA3 / zuegig switch in the demo panels (shared/planner-switch.js). */
+.planner-switch > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.planner-switch button {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px;
+  font-size: 13px; font-weight: 600; line-height: 1.25; border-radius: 6px;
+}
+.planner-switch button[aria-pressed=true] {
+  color: var(--vegam); border-color: var(--series-vegam);
+  background: color-mix(in srgb, var(--series-vegam) 8%, var(--surface));
+}
+.planner-switch small { font-size: 11.5px; font-weight: 400; color: var(--muted); }
+.planner-switch p { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.planner-switch p:empty { display: none; }

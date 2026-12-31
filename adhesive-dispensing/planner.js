@@ -1,5 +1,6 @@
 import { buildChain, inverse, joints } from './kuka.js';
 import { preset, surface, onGlass } from './parts.js';
+import { planWaypoints } from '../shared/zuegig.js';
 
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const mix = (a, b, f) => a + f * (b - a);
@@ -86,7 +87,7 @@ function profile(samples, target, duration) {
   return { ...samples, ratio, uniformity: good/n, length, duration };
 }
 
-export function plan(vegam, points, target) {
+export function plan(vegam, points, target, planner = 'toppra3') {
   const gap = points[0].gap;
   const chain = buildChain(vegam), contact = buildChain(vegam);
   contact.addFixed([gap,0,0],[0,0,0]);
@@ -95,7 +96,8 @@ export function plan(vegam, points, target) {
     positions.push(positions[i-1] + Math.hypot(...points[i].xyz.map((x,j) => x-points[i-1].xyz[j])));
   let path;
   try {
-    path = vegam.Path.cubicSpline(points.flatMap(inverse), 6, 'not-a-knot', positions);
+    const poses = points.flatMap(inverse);
+    path = vegam.Path.cubicSpline(poses, 6, 'not-a-knot', positions);
     function solve(constrained) {
       const limits = new vegam.Constraints();
       let r;
@@ -108,7 +110,9 @@ export function plan(vegam, points, target) {
           limits.toolAccelerationNorm(chain, 1.8);
           limits.toolJerkNorm(chain, 18);
         }
-        r = vegam.plan(path, limits, { algorithm: 'toppra3', intervals: points.length * 6 });
+        r = !constrained && planner === 'zuegig'
+          ? planWaypoints(vegam, poses, 6, limits, { positions })
+          : vegam.plan(path, limits, { algorithm: 'toppra3', intervals: points.length * 6 });
         if (!r.ok) throw Error('Unable to time this path. Try drawing smoother turns.');
         return sample(chain, contact, r.trajectory, gap);
       } finally {

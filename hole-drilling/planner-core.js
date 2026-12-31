@@ -1,4 +1,5 @@
 import { DEFAULT_LIMITS, HOME } from '../bin-picking/cell.js';
+import { planWaypoints } from '../shared/zuegig.js';
 import { DOF, buildVegamChain, ik, linearIk } from '../bin-picking/kinematics.js';
 import { UR5_TORQUE_LIMITS } from '../ext/robots/ur5.js';
 import {
@@ -232,6 +233,7 @@ export function createDrillingPlanner(vegam) {
   }
 
   function solveBlended(geom, settings, includeWrench) {
+    const zuegig = !includeWrench && settings.planner === 'zuegig';
     const plungeFeed = settings.plungeFeed / 1000;
     const path = vegam.Path.blendedWaypoints(geom.flat, DOF, BLEND);
     const limits = new vegam.Constraints();
@@ -259,10 +261,13 @@ export function createDrillingPlanner(vegam) {
       } else {
         limits.jointVelocity(DEFAULT_LIMITS.velocity);
         limits.jointAcceleration([22, 22, 28, 40, 40, 40]);
+        if (zuegig) limits.jointJerk(DEFAULT_LIMITS.jerk);  // it plans third-order motion only
       }
 
       const t0 = performance.now();
-      result = vegam.plan(path, limits, { algorithm: 'toppra', cycleTime: CONTROLLER_TICK });
+      result = zuegig
+        ? planWaypoints(vegam, geom.flat, DOF, limits, { positions: knots, cycleTime: CONTROLLER_TICK, maxPathDeviation: BLEND })
+        : vegam.plan(path, limits, { algorithm: 'toppra', cycleTime: CONTROLLER_TICK });
       const solveMs = performance.now() - t0;
       if (!result.ok) throw new Error(`${result.status}: ${result.message}`);
 

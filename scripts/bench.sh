@@ -47,7 +47,7 @@ fi
 work="$PWD/build/bench"
 results="$work/results"
 if [[ "$publish" == 1 ]]; then
-  results="$PWD/benchmarks/results/m4-max"
+  results="$PWD/benchmarks/results/apple-silicon"
 fi
 export MPLCONFIGDIR="$work/matplotlib" MPLBACKEND=Agg
 studies=(solver_scaling waypoint_quality grid_convergence path_blending scene_retiming)
@@ -65,14 +65,14 @@ uv pip install numpy==2.5.5 matplotlib==3.11.2
 if [[ "$mode" == plots ]]; then
   results="$work/plots"
   mkdir -p "$results/ur5e"
-  cp benchmarks/ur5e/results/m4-max/{summary,scaling}.csv "$results/ur5e/"
+  cp benchmarks/ur5e/results/apple-silicon/{summary,scaling}.csv "$results/ur5e/"
   python benchmarks/ur5e/report.py "$results/ur5e"
   mkdir -p "$results/constraints"
   cp benchmarks/constraints/results/{summary,paths}.csv "$results/constraints/"
   python benchmarks/constraints/constraint_plots.py "$results/constraints"
   for study in "${studies[@]}"; do
     mkdir -p "$results/$study"
-    cp "benchmarks/results/m4-max/$study/summary.csv" "$results/$study/"
+    cp "benchmarks/results/apple-silicon/$study/summary.csv" "$results/$study/"
     python benchmarks/run_study.py "$study" --directory "$results/$study" --plot-only
   done
   echo "Benchmark plots: $results"
@@ -141,7 +141,7 @@ if [[ "$mode" == constraints ]]; then
   exit 0
 fi
 
-vegam_rev=1b3a7ec8b0032c076fc77dbb1e41592ef82f1994  # v0.0.6
+vegam_rev=ff7ceb8a8bee2366a5cc7681e771464f0a589fae  # v0.0.7
 stock_rev=7a7bbcaa1a47c324964d4f013a1e21642edc9eac
 patched_rev=125d6fcca23a46d68b2a3cbb16f407325c8a5f38
 vamp_rev=7a5052da0565ac17825af217ea82978ad46b28f6
@@ -164,8 +164,9 @@ bash "$vegam/tools/install_eigen.sh" "$work/eigen" 3.4.0 > "$work/eigen.log" || 
   tail -20 "$work/eigen.log" >&2
   exit 1
 }
-uv pip install --no-build-isolation -e "$stock/python"
-uv pip install --no-build-isolation "$vegam" -Ccmake.build-type=Release -Ccmake.define.CMAKE_CXX_STANDARD=17
+uv pip install --no-build-isolation --reinstall-package toppra -e "$stock/python"
+# Always rebuild, so that a cached wheel never hides a change of revision or compiler.
+uv pip install --no-build-isolation --no-cache --reinstall-package vegam "$vegam" -Ccmake.build-type=Release -Ccmake.define.CMAKE_CXX_STANDARD=17
 
 build_variant() {
   cmake -S benchmarks/ur5e -B "$work/$1" -GNinja -DCMAKE_BUILD_TYPE=Release \
@@ -208,13 +209,16 @@ if [[ "$mode" == quick || "$mode" == both-quick ]]; then
   results="$work/quick"
 fi
 
+# Let the machine settle after the builds. Timings taken right after them are up to 1.5x slower.
+if [[ "$is_quick" == 0 ]]; then sleep 30; fi
+
 ur5e_args=()
 if [[ "$is_quick" == 1 ]]; then
   ur5e_args=(--warmups 0 --reps 1)
 fi
 ur5e_results="$results/ur5e"
 if [[ "$publish" == 1 && "$is_quick" == 0 ]]; then
-  ur5e_results="$PWD/benchmarks/ur5e/results/m4-max"
+  ur5e_results="$PWD/benchmarks/ur5e/results/apple-silicon"
 fi
 python benchmarks/ur5e/run.py --stock "$work/stock" --optimized "$work/patched" \
   --directory "$ur5e_results" "${ur5e_args[@]}"
@@ -233,7 +237,8 @@ if [[ "$mode" != ur5e ]]; then
     for study in "${studies[@]}"; do
       study_args=(--directory "$out_root/$study" --preset "$p")
       case "$study" in
-        solver_scaling|waypoint_quality) study_args+=(--bin-dir "$work/native") ;;
+        # These solves take well under a millisecond, so they need more repeats for a stable median.
+        solver_scaling|waypoint_quality) study_args+=(--bin-dir "$work/native" --warmups 3 --reps 50) ;;
         scene_retiming) study_args+=(--vamp-resources "$resources") ;;
       esac
       if [[ "$is_quick" == 1 ]]; then

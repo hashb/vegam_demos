@@ -1,3 +1,4 @@
+import { createPlannerSwitch } from '../shared/planner-switch.js';
 import { HOME } from '../bin-picking/cell.js';
 import { DOF } from '../bin-picking/kinematics.js';
 import { bindTrack, createChart, cssVar, drawOverlays, sampleIndexAt } from '../shared/plots.js';
@@ -305,6 +306,11 @@ for (const btn of document.querySelectorAll('#modes button')) {
   btn.addEventListener('click', () => applyMode(btn.dataset.mode, true));
 }
 
+const plannerSwitch = createPlannerSwitch({
+  note: 'zuegig plans every move with the joint limits only. It has no torque limit and no slow zone, so the table shows what the motion happens to need.',
+  onChange: requestPlan,
+});
+
 function requestPlan() {
   if (pending) { requestedAgain = true; return; }
   pending = true;
@@ -312,7 +318,7 @@ function requestPlan() {
   if (!plans) $('status').textContent = 'Planning the robot cycle…';
   worker.postMessage({
     id: ++requestId,
-    settings: { mass: Number(massInput.value), machineCycle: Number(cycleInput.value) },
+    settings: { mass: Number(massInput.value), machineCycle: Number(cycleInput.value), planner: plannerSwitch.planner },
   });
 }
 
@@ -337,7 +343,7 @@ worker.onmessage = ({ data }) => {
   plans = data.plans;
   $('pause').disabled = $('restart').disabled = false;
   $('note').textContent = '';
-  $('plan-info').textContent = `UR5 · RNEA · VAMP · TOPPRA3 · planned in ${(data.ms / 1000).toFixed(2)} s`;
+  $('plan-info').textContent = `UR5 · RNEA · VAMP · ${plannerSwitch.planner === 'zuegig' ? 'zuegig' : 'TOPPRA3'} · planned in ${(data.ms / 1000).toFixed(2)} s`;
   applyMode(mode, !first);
   if (first) setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
 };

@@ -1,0 +1,15 @@
+id,name,cases,passed,expected_reject,solver_fail,oracle_fail,exception,pass_rate_pct,p50_ms,p95_ms,max_ms,worst_v_ratio,worst_a_ratio,worst_j_ratio,worst_aux_ratio,slow_count,worst_time_scaling,wasm_replayable
+hairpin_reversals,Hairpin reversals,85890,85890,0,0,0,0,100,0.22904,1.7305,40.065,1,1,1,,0,,True
+micro_motions,Micro motions,92025,92025,0,0,0,0,100,0.044477,2.0134,71.883,0.0294157,1,1,,0,,True
+stationary_and_duplicates,Stationary & duplicates,92025,92025,0,0,0,0,100,0.24479,2.3282,33.988,1,1,1,,0,,True
+singularity_jumps,Singularity IK jumps,36810,36810,0,0,0,0,100,3.8217,32.235,99.734,1,1,1,,0,,True
+dense_smooth_knots,Dense smooth knots,24540,24540,0,0,0,0,100,2.109,19.038,68.479,1,1,1,,0,,True
+limit_overshoot_enforcement,Limit overshoot,104295,104295,0,0,0,0,100,1.4374,5.6122,69.538,1,1,1,,0,,True
+scaling_and_stiff_ratios,Scaling & stiff ratios,92025,91990,0,0,35,0,99.962,0.44192,2.1183,29.592,1,1,1,,0,,True
+boundary_acceleration_vibration,Boundary acceleration,92025,92025,0,0,0,0,100,0.39144,1.9592,25.024,1,1,1,,0,,True
+franka_1khz_cycle_quantize,FR3 1 kHz quantization,85890,85890,0,0,0,0,100,1.2514,3.961,20.247,1,1,1,,0,,True
+path_varying_limits,Path-varying limits,85889,69551,0,0,16338,0,80.9778,1.4164,6.3249,47.303,8.33062,8.33251,8.33251,,0,,True
+target_duration_sd,Target duration (SD),92024,69018,23006,0,0,0,100,0.48366,1.9139,19.603,0.869524,0.756072,0.657423,,0,,True
+bimanual_and_action_chunks,Bimanual & action chunks,6134,6134,0,0,0,0,100,6.3253,56.706,209.67,1,1,1,,0,,True
+position_bounded_blending,Position-bounded blending,36809,36809,0,0,0,0,100,1.5227,5.6642,2246.7,1,1,1,,0,,False
+monotonicity_and_invariance,Metamorphic invariance,73619,73619,0,0,0,0,100,0.83314,3.2109,35.314,1,1,1,,0,,True

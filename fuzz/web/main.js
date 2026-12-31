@@ -44,10 +44,10 @@ const CHECK_AREAS = [
     id: 'endpoint_pos',
     num: '2',
     title: 'Endpoint positions',
-    desc: 'Trajectory starts and ends on the exact geometric path endpoints.',
+    desc: 'Trajectory starts and ends on the exact geometric path endpoints. zuegig also passes through every waypoint.',
     rule: '‖q(0) - q_path(s₀)‖∞, ‖q(T) - q_path(s₁)‖∞ ≤ 1e-7',
     kind: 'oracle',
-    tokens: ['boundary_pos', 'output_type_endpoints'],
+    tokens: ['boundary_pos', 'output_type_endpoints', 'waypoint_interpolation'],
   },
   {
     id: 'boundary_vel',
@@ -92,7 +92,7 @@ const CHECK_AREAS = [
     desc: 'Analytical 6/7-DOF Cartesian tool norms, 2/3-DOF Newton-Euler torque & torque rate, and 7-DOF adherence to q(s).',
     rule: 'tool/τ/τ̇ ratio ≤ 1.02 · path err ≤ 1e-7',
     kind: 'oracle',
-    tokens: ['tool_vel_limit', 'tool_acc_limit', 'tool_jerk_limit', 'torque_limit', 'torque_rate_limit', 'path_adherence'],
+    tokens: ['tool_vel_limit', 'tool_acc_limit', 'tool_jerk_limit', 'torque_limit', 'torque_rate_limit', 'path_adherence', 'path_deviation_limit'],
   },
   {
     id: 'position_bounds',
@@ -110,7 +110,7 @@ const CHECK_AREAS = [
     desc: 'Knot arrival times and s(t) stay non-decreasing and time_at_path_position round-trips accurately.',
     rule: 'Δt ≥ 0, Δs ≥ 0 · |s(t(s_k)) - s_k| ≤ max(1e-4·L, 1e-6)',
     kind: 'oracle',
-    tokens: ['non_monotonic_times', 'non_monotonic_s', 'inverse_lookup_bounds', 'inverse_lookup_error'],
+    tokens: ['non_monotonic_times', 'non_monotonic_s', 'inverse_lookup_bounds', 'inverse_lookup_error', 'waypoint_time_bounds', 'waypoint_times_size'],
   },
   {
     id: 'cycle_target_inv',
@@ -120,6 +120,15 @@ const CHECK_AREAS = [
     rule: '|T/dt - round(T/dt)| ≤ 1e-6 · |T - T*| ≤ max(1e-3·T*, 1e-4)',
     kind: 'oracle',
     tokens: ['cycle_quantize', 'target_duration_mismatch', 'scaling_invariance', 'limit_monotonicity', 'reparam_invariance', 'output_type_duration', 'toppra3_faster_than_toppra'],
+  },
+  {
+    id: 'motion_quality',
+    num: 'Q',
+    title: 'Motion quality (C++ suite)',
+    desc: 'No detours, backward motion, or repeated speed changes, and no motion that is much slower than a simple reference.',
+    rule: 'e.g. zuegig T ≤ 1.65 · T(TOPPRA3) + 0.1 s',
+    kind: 'oracle',
+    tokens: ['arc_length_bloat', 'blended_arc_bloat', 'tool_arc_bloat', 'speed_chatter', 'resampling_chatter', 'resampling_invariance', 'dense_reversal', 'collinear_reversal', 'collinear_deviation', 'collinear_slowdown', 'polygon_slowdown', 'slower_than_stop_all', 'discontinuity', 'toppra3_slowdown', 'zuegig_vs_toppra3_slowdown', 'zuegig_resample_slowdown', 'zuegig_resample_reversal'],
   },
   {
     id: 'solver_convergence',
@@ -242,7 +251,7 @@ function renderChecksAndHotspots() {
     });
   }
 
-  // 2. 12 check-area cards with live failure aggregation
+  // 2. Check-area cards with live failure aggregation
   const stats = new Map(CHECK_AREAS.map((a) => [a.id, { count: 0, byFam: new Map(), reasons: new Set() }]));
   for (const f of fams) {
     for (const r of (f.top_failure_reasons || [])) {
@@ -309,7 +318,8 @@ function renderKPIs() {
   const t = summary.totals;
   const fails = t.solver_fail + t.oracle_fail + t.exception;
   const worstRatio = Math.max(t.worst_v_ratio || 0, t.worst_a_ratio || 0, t.worst_j_ratio || 0);
-  const presetLabel = m.preset ? ` (${m.preset} options)` : '';
+  const presetLabel = m.planner === 'toppra3' ? ` (TOPPRA3, ${m.preset} options)`
+    : (m.planner === 'zuegig' ? ' (zuegig)' : (m.preset ? ` (${m.preset} options)` : ''));
   $('heroIntro').textContent =
     `vegam v${m.vegam_version}${presetLabel} tested on ${m.total_cases.toLocaleString()} seeded cases across ` +
     `${m.total_families} issue-driven families grounded in ${m.total_issues} verified bugs from ` +
@@ -437,7 +447,7 @@ function renderDistributions() {
 function renderRepos() {
   $('repoGrid').innerHTML = summary.repos.map((r) => {
     const fails = r.solver_fail + r.oracle_fail + r.exception;
-    const badgeCls = fails === 0 ? 'ok' : (r.pass_rate_pct >= 97 ? 'warn' : 'fail');
+    const badgeCls = !r.cases ? '' : fails === 0 ? 'ok' : (r.pass_rate_pct >= 97 ? 'warn' : 'fail');
     const issuesHtml = r.issues.map((it) =>
       `<div class="repo-issue"><a href="${esc(it.url)}" target="_blank" rel="noopener">#${it.number}</a><span>${esc(it.title)}</span></div>`,
     ).join('');
@@ -445,7 +455,7 @@ function renderRepos() {
       <article class="repo-card">
         <h3>
           <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.id)} ↗</a>
-          <span class="pill ${badgeCls}">${r.pass_rate_pct.toFixed(1)}%</span>
+          <span class="pill ${badgeCls}">${r.cases ? `${r.pass_rate_pct.toFixed(1)}%` : 'not in this run'}</span>
         </h3>
         <p>${esc(r.focus)}</p>
         <div class="repo-issues">${issuesHtml}</div>
@@ -520,8 +530,8 @@ function filteredSpecimens() {
 
 function datasetNameFromDir(dir) {
   const d = String(dir || '');
-  if (d.includes('extended-1m-strict')) return 'extended-1m-strict';
-  if (d.includes('extended-1m')) return 'extended-1m';
+  const extended = d.match(/extended-1m[\w-]*/);
+  if (extended) return extended[0];
   if (d.includes('strict')) return 'standard-strict';
   return 'standard';
 }
@@ -536,7 +546,7 @@ function buildDatasetIndex(sum) {
   let cursor = 0;
   (sum?.families || []).forEach((fam, idx) => {
     const cases = Number(fam.cases || 0);
-    const seedStart = baseSeed + idx * stride;
+    const seedStart = Number(fam.seed_start ?? baseSeed + idx * stride);
     const entry = {
       idx,
       id: fam.id,
@@ -558,6 +568,13 @@ function buildDatasetIndex(sum) {
     families,
     byId,
   };
+}
+
+// The run_case.py options that plan a case the way the active dataset did
+function caseFlags() {
+  const dataset = datasetNameFromDir(currentDatasetDir);
+  const planner = dataset.match(/toppra3|zuegig/);
+  return (planner ? ` --planner ${planner[0]}` : '') + (dataset.endsWith('strict') ? ' --preset strict' : '');
 }
 
 function formatCaseIdentity(sp) {
@@ -588,7 +605,7 @@ function formatCaseIdentity(sp) {
     familyCases: fam?.cases ?? null,
     globalIndex,
     totalCases: datasetIndex?.totalCases ?? null,
-    localCmd: `bash scripts/fuzz.sh case ${caseId}`,
+    localCmd: `bash scripts/fuzz.sh case ${caseId}${caseFlags()}`,
   };
 }
 
@@ -1242,17 +1259,34 @@ function updateDatasetLinks(baseDir) {
   $('specimensJsonLink').href = `${baseDir}/specimens.json`;
 }
 
-function resolveDatasetDir(dataset, preset) {
+function resolveDatasetDir(dataset, preset, planner) {
   if (dataset === 'standard' || dataset === 'results') {
     return preset === 'strict' ? 'results/strict' : 'results';
   }
-  return preset === 'strict' ? 'results/extended-1m-strict' : 'results/extended-1m';
+  const suffix = planner === 'mixed' ? '' : `-${planner}`;
+  return `results/extended-1m${suffix}${preset === 'strict' ? '-strict' : ''}`;
+}
+
+// Only the C++ suite runs with one planner, and zuegig has no strict options.
+function syncPlannerSelects() {
+  const planner = $('plannerSelect');
+  const preset = $('presetSelect');
+  planner.disabled = $('datasetSelect').value === 'standard';
+  if (planner.disabled) planner.value = 'mixed';
+  preset.disabled = planner.value === 'zuegig';
+  if (preset.disabled) preset.value = 'fast';
+  const note = {
+    toppra3: 'TOPPRA3 plans every family that it can. The families for invalid input, the TOPPRA comparison, zuegig and 6-joint Cartesian paths are left out.',
+    zuegig: 'zuegig gets only the waypoints and the joint limits of each case and chooses its own motion between them. Families with tool or torque limits are left out.',
+  }[planner.value];
+  $('plannerNote').hidden = !note;
+  $('plannerNote').textContent = note || '';
 }
 
 function selectedDatasetDir() {
   const dataset = $('datasetSelect')?.value || 'extended-1m';
   const preset = $('presetSelect')?.value || 'fast';
-  return resolveDatasetDir(dataset, preset);
+  return resolveDatasetDir(dataset, preset, $('plannerSelect')?.value || 'mixed');
 }
 
 async function loadDataset(baseDir, { skipInitialNav = false } = {}) {
@@ -1299,6 +1333,7 @@ async function boot() {
   const params = new URLSearchParams(location.search);
   const requestedDataset = params.get('dataset');
   const requestedPreset = params.get('preset');
+  const requestedPlanner = params.get('planner');
   const requestedCase = params.get('case');
   if (requestedDataset && $('datasetSelect') && Array.from($('datasetSelect').options).some((o) => o.value === requestedDataset)) {
     $('datasetSelect').value = requestedDataset;
@@ -1306,6 +1341,10 @@ async function boot() {
   if (requestedPreset && $('presetSelect') && Array.from($('presetSelect').options).some((o) => o.value === requestedPreset)) {
     $('presetSelect').value = requestedPreset;
   }
+  if (Array.from($('plannerSelect').options).some((o) => o.value === requestedPlanner)) {
+    $('plannerSelect').value = requestedPlanner;
+  }
+  syncPlannerSelects();
   const initialDir = selectedDatasetDir();
   currentDatasetDir = initialDir;
   updateDatasetLinks(initialDir);
@@ -1414,11 +1453,20 @@ $('failNextPageBtn')?.addEventListener('click', () => {
 
 // Dataset and Plan options switchers
 function reloadSelectedDataset() {
+  syncPlannerSelects();
+  const url = new URL(location.href);
+  for (const [name, id, initial] of [['dataset', 'datasetSelect', 'extended-1m'], ['planner', 'plannerSelect', 'mixed'], ['preset', 'presetSelect', 'fast']]) {
+    if ($(id).value === initial) url.searchParams.delete(name);
+    else url.searchParams.set(name, $(id).value);
+  }
+  url.searchParams.delete('case');
+  history.replaceState(null, '', url);
   loadDataset(selectedDatasetDir()).catch((err) => {
     $('heroIntro').textContent = err.message;
   });
 }
 $('datasetSelect')?.addEventListener('change', reloadSelectedDataset);
+$('plannerSelect').addEventListener('change', reloadSelectedDataset);
 $('presetSelect')?.addEventListener('change', reloadSelectedDataset);
 
 // Local summary.json loader

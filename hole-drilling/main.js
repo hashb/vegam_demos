@@ -1,3 +1,4 @@
+import { createPlannerSwitch } from '../shared/planner-switch.js';
 import { bindTrack, createChart, cssVar, drawOverlays } from '../shared/plots.js';
 import { DEFAULT_SETTINGS, RANGES } from './cell.js';
 import { createScene } from './scene.js';
@@ -159,12 +160,20 @@ bindTrack(els.track, () => currentProfile()?.duration || 0, seek);
 const scene = await createScene(els.scene);
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 
+const plannerSwitch = createPlannerSwitch({
+  modes: ['noWrench'],
+  base: 'TOPPRA',
+  note: 'zuegig plans Joints only. It also limits the joint jerk, which TOPPRA does not, so it is slower here. TOPPRA still plans the other columns.',
+  onChange: requestPlan,
+});
+
 function readSettings() {
   return {
     pattern: state.pattern,
     thrustForce: Number(controls.thrustForce.input.value),
     plungeFeed: Number(controls.plungeFeed.input.value),
     deflectionCap: els.deflectionCap.checked,
+    planner: plannerSwitch.planner,
   };
 }
 
@@ -377,4 +386,5 @@ function tick(now) {
   scene.render();
 }
 requestAnimationFrame(tick);
+plannerSwitch.sync();
 requestPlan();

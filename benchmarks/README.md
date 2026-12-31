@@ -1,8 +1,8 @@
 # vegam benchmarks
 
 The [interactive gallery page](https://demos.vegam.fyi/benchmarks/)
-loads the recorded [engine timings](ur5e/results/m4-max/scaling.csv) and
-[scene summaries](results/m4-max/scene_retiming/summary.csv) directly.
+loads the recorded [engine timings](ur5e/results/apple-silicon/scaling.csv) and
+[scene summaries](results/apple-silicon/scene_retiming/summary.csv) directly.
 To preview it locally, serve the repository root over HTTP and open `/benchmarks/`.
 
 ## Reproduce
@@ -13,10 +13,10 @@ From the demos repository root, run
 make bench
 ```
 
-This builds the engines, runs the four-way UR5e comparison and all five
+This builds the engines, runs the six-way UR5e comparison and all five
 studies, then writes CSVs and plots under `build/bench/results/`. The first
 run downloads dependencies. Subsequent runs reuse the local build. The
-published M4 Max data stays untouched. Timings will vary by machine.
+published data stays untouched. Timings will vary by machine.
 
 | Command | Workload | Output under `build/bench/` |
 |---|---|---|
@@ -50,9 +50,8 @@ TOPPRA uses constant acceleration with enforcement off. TOPPRA3 adds a
 200 rad/s³ joint jerk limit and can refine the requested grid. Only the
 recorded charts compare the four second-order implementations end to end.
 
-The experimental **Waypoint Solver** runs in a worker using the same WASM
-module. Its slider picks 5, 9, or 11 (default) evenly spaced input poses
-(capped at 11 because 21+ waypoints currently fails smoothing on Reach and Cross in v0.0.6). It
+**zuegig** (`planWaypoints`) runs in a worker using the same WASM module. Its
+slider picks 5, 9, 11 (default), 21 or 41 evenly spaced input poses. It
 chooses both the motion between poses and their timing. The joint
 limits are fixed at π rad/s, 15 rad/s² and 200 rad/s³ throughout the move,
 without the reduced approach and departure limits of the grid-based runs.
@@ -68,10 +67,11 @@ the path tangent gives the joint acceleration step, independent of the jerk
 plot's sampling rate. Run `node tests/benchmarks-smoke.mjs` from
 the repository root to check the replays against the recorded results.
 
-Start with the **[UR5e comparison](ur5e/)** for matched cubic and constant-acceleration
-trajectories across vegam, TOPPRA Python and two TOPPRA C++ builds.
+Start with the **[UR5e comparison](ur5e/)** for matched trajectories
+across vegam, TOPPRA Python and two TOPPRA C++ builds.
 The five studies below isolate different questions. All links show measured
-results from the same Apple M4 Max.
+results for vegam v0.0.7 from the same 14-core Linux VM on Apple silicon, built with clang 21.
+Earlier results came from an Apple M4 Max without a VM, so do not compare the times directly.
 
 The **[constraint comparison](constraints/)** measures how planning time grows as all 11
 built-in constraints are added one by one, for two versions of vegam and four path
@@ -79,11 +79,11 @@ lengths. It was recorded on a different machine, a Linux server.
 
 | Study | Question | Results |
 |---|---|---|
-| [Solver scaling](solver_scaling.cpp) | How much time do jerk constraints and limit enforcement add as the grid grows? | [Plot](results/m4-max/solver_scaling/report.png) · [CSV](results/m4-max/solver_scaling/summary.csv) |
-| [Waypoint quality](waypoint_quality.cpp) | How do WaypointSolver and TOPPRA3 compare on duration, waypoint error and jerk variation? | [Plot](results/m4-max/waypoint_quality/report.png) · [CSV](results/m4-max/waypoint_quality/summary.csv) |
-| [Grid convergence](grid_convergence.py) | How many intervals per spline segment are needed for stable durations and small limit violations? | [Plot](results/m4-max/grid_convergence/report.png) · [CSV](results/m4-max/grid_convergence/summary.csv) |
-| [Path blending](path_blending.py) | How much time does a blend save compared with stopping at every waypoint? | [Plot](results/m4-max/path_blending/report.png) · [CSV](results/m4-max/path_blending/summary.csv) |
-| [Scene retiming](scene_retiming.py) | How often do trajectories from MotionBenchMaker paths pass collision and joint-limit checks? | [Plot](results/m4-max/scene_retiming/report.png) · [CSV](results/m4-max/scene_retiming/summary.csv) |
+| [Solver scaling](solver_scaling.cpp) | How much time do jerk constraints and limit enforcement add as the grid grows? | [Plot](results/apple-silicon/solver_scaling/report.png) · [CSV](results/apple-silicon/solver_scaling/summary.csv) |
+| [Waypoint quality](waypoint_quality.cpp) | How do zuegig and TOPPRA3 compare on duration, waypoint error and jerk variation? | [Plot](results/apple-silicon/waypoint_quality/report.png) · [CSV](results/apple-silicon/waypoint_quality/summary.csv) |
+| [Grid convergence](grid_convergence.py) | How many intervals per spline segment are needed for stable durations and small limit violations? | [Plot](results/apple-silicon/grid_convergence/report.png) · [CSV](results/apple-silicon/grid_convergence/summary.csv) |
+| [Path blending](path_blending.py) | How much time does a blend save compared with stopping at every waypoint? | [Plot](results/apple-silicon/path_blending/report.png) · [CSV](results/apple-silicon/path_blending/summary.csv) |
+| [Scene retiming](scene_retiming.py) | How often do trajectories from MotionBenchMaker paths pass collision and joint-limit checks? | [Plot](results/apple-silicon/scene_retiming/report.png) · [CSV](results/apple-silicon/scene_retiming/summary.csv) |
 
 ## Reading the reports
 
@@ -98,11 +98,11 @@ trajectory construction. The five standalone studies use the three phases below.
 | Postprocessing | Create the time grid and sample joint positions every 2 ms, including the endpoint once. |
 
 Input generation, scene planning, quality checks and plotting run outside the timer.
-A single clock covers every segment of a stop-and-go motion. WaypointSolver takes
+A single clock covers every segment of a stop-and-go motion. zuegig takes
 poses directly, so most of its work falls under solving.
 
 The standalone reports use one warm-up and three timed calls per method and
-input. Each group reports independent medians over completed calls and the
+input. Solver scaling and waypoint quality use three warm-ups and 50 timed calls. Each group reports independent medians over completed calls and the
 10th and 90th percentiles of total compute time. Only individual trial times
 add up exactly. The CSV includes failed attempts in the rates and reports the
 median and worst sampled peaks relative to the requested limits. Ratios above

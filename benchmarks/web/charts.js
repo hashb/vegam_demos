@@ -5,9 +5,17 @@ const engines = {
   toppra_cpp_optimized: ['TOPPRA C++ (patched)', 'teal', 'https://github.com/hashb/toppra/pull/5'],
   toppra_cpp: ['TOPPRA C++', 'purple'],
   toppra_python: ['TOPPRA Python', 'orange'],
-  vegam_toppra3: ['vegam (3rd order, quintic)', 'green'],
+  vegam_toppra3: ['vegam (3rd order, TOPPRA3)', 'green'],
+  vegam_zuegig: ['vegam (3rd order, zuegig)', 'pink'],
 };
-
+// The second-order engines all have constant path acceleration.
+const ownOutput = {vegam_toppra3: 'quintic', vegam_zuegig: 'waypoints'};
+// The rows of the engine speed section, in one bordered group per order.
+const shortNames = {vegam: 'vegam TOPPRA', vegam_toppra3: 'vegam TOPPRA3', vegam_zuegig: 'vegam zuegig'};
+const rowLabel = ({engine}) => shortNames[engine] ?? engineLabel(engines[engine]);
+const orders = [['second', '2nd order', 'no jerk limit'], ['third', '3rd order', 'limits jerk']];
+const grouped = (rows, draw) => orders.map(([order, name, note], i) => `<div class="order ${order}">
+  <h4><b>${name}</b> ${note}</h4>${rows.filter(row => (row.engine in ownOutput) === (i === 1)).map(draw).join('')}</div>`).join('');
 function engineLabel([name, , url]) {
   return url ? `<a href="${url}" target="_blank" rel="noopener" title="View the spline patch on GitHub (opens in a new tab)">${name}</a>` : name;
 }
@@ -139,49 +147,71 @@ export async function summary(url) {
     [names[i], v !== '' && Number.isFinite(Number(v)) ? Number(v) : v])));
 }
 
+// Violations of one engine over all moves, by limit order.
+const limits = ['velocity', 'acceleration', 'jerk'];
+function violations(checks, {engine, output}) {
+  const own = checks.filter(r => r.engine === engine && r.output === output);
+  const counts = limits.map(name => own.reduce((sum, r) => sum + (r[name + '_violations'] || 0), 0));
+  const found = limits.map((name, i) => counts[i] && `${counts[i]} ${name}`).filter(Boolean);
+  if (!found.length) return {text: 'No limit violations', title: ''};
+  const worst = limits.map((name, i) => {
+    if (!counts[i]) return '';
+    const over = 100 * (Math.max(...own.map(r => r['peak_' + name + '_ratio'])) - 1);
+    return `${name[0].toUpperCase() + name.slice(1)} up to ${over.toFixed(1)}% over its limit`;
+  }).filter(Boolean);
+  return {text: 'Over limit: ' + found.join(', '), title: worst.join('. ')};
+}
+
+function motions(rows, checks) {
+  const longest = Math.max(...rows.map(r => r.duration_s));
+  $('motions').innerHTML = grouped(rows, row => {
+    const {text, title} = violations(checks, row);
+    return `<div class="bar">
+      <div class="row"><span>${rowLabel(row)}</span><strong>${row.duration_s.toFixed(3)} s</strong></div>
+      <div class="track"><i style="width:${100*row.duration_s/longest}%"></i></div>
+      <div class="parts${title ? ' over' : ''}" title="${title}">${text}</div></div>`;
+  });
+}
+
 function bars(rows) {
   const baseline = rows.find(r => r.engine === 'toppra_python').compute_ms;
   const best = Math.min(...rows.map(r => r.compute_ms));
-  $('bars').innerHTML = rows.map(row => {
-    const [name, color] = engines[row.engine];
+  $('bars').innerHTML = grouped(rows, row => {
+    const [name] = engines[row.engine];
     const ratio = baseline / row.compute_ms;
     const text = ratio === 1 ? '1× baseline' : ratio > 1 ? ratio.toFixed(2)+'× faster' : (1/ratio).toFixed(2)+'× slower';
-    const gridNote = `n=${Math.round(row.grid_points)} pts · `;
-    return `<div class="bar" style="--color:var(--${color})">
-      <div class="row"><span>${engineLabel(engines[row.engine])}</span><strong>${text}</strong></div>
+    return `<div class="bar">
+      <div class="row"><span>${rowLabel(row)}</span><strong>${text}</strong></div>
       <div class="track" title="${ratio === 1 ? name : text + ' than baseline TOPPRA Python'}"><i style="width:${100*best/row.compute_ms}%"></i></div>
-      <div class="parts">${gridNote}10th–90th percentile · ${row.compute_p10_ms.toFixed(3)}–${row.compute_p90_ms.toFixed(3)} ms</div></div>`;
-  }).join('');
+      <div class="parts">80% of runs in ${row.compute_p10_ms.toFixed(3)}–${row.compute_p90_ms.toFixed(3)} ms</div></div>`;
+  });
   $('phases').innerHTML = phases.map(([label, , color]) =>
     `<span style="--color:var(--${color})">${label}</span>`).join('');
-  const stock = rows.find(r => r.engine === 'toppra_cpp');
-  const construction = stock.output === 'cubic' ? 'fit the cubic spline' : 'construct the constant-acceleration trajectory';
-  $('phaseNote').textContent = `At ${Math.round(stock.grid_points)} auto-proposed points, stock TOPPRA C++ took ${stock.parameterization_ms.toFixed(3)} ms to solve for path speeds and ${stock.construction_ms.toFixed(3)} ms to ${construction}.`;
-  $('stacks').innerHTML = rows.map(row => {
+  $('stacks').innerHTML = grouped(rows, row => {
     const total = phases.reduce((sum, [, key]) => sum + row[key], 0);
     const pieces = phases.map(([label, key, color]) => {
       const value = row[key].toFixed(3);
       return `<i title="${label} · ${value} ms" style="--color:var(--${color});width:${100*row[key]/total}%"></i>`;
     });
     return `<div class="bar">
-      <div class="row"><span>${engineLabel(engines[row.engine])}</span><strong>${row.compute_ms.toFixed(3)} ms</strong></div>
+      <div class="row"><span>${rowLabel(row)}</span><strong>${row.compute_ms.toFixed(3)} ms</strong></div>
       <div class="track">${pieces.join('')}</div>
       <div class="parts">${phases.map(([label, key, color]) => `<span style="--color:var(--${color})" title="${label}">${row[key].toFixed(3)} ms</span>`).join('')}</div></div>`;
-  }).join('');
+  });
 }
 
-export function comparison(data) {
-  const type = $('output').value;
+export function comparison(data, checks) {
   const rows = Object.keys(engines)
-    .map(engine => data.find(r => r.engine === engine && r.output === (engine === 'vegam_toppra3' ? 'quintic' : type)))
+    .map(engine => data.find(r => r.engine === engine && r.output === (ownOutput[engine] ?? 'constant')))
     .filter(Boolean);
   bars(rows);
+  motions(rows, checks);
   const v2 = rows.find(r => r.engine === 'vegam');
   const v3 = rows.find(r => r.engine === 'vegam_toppra3');
-  $('tradeText').textContent = v2 && v3
-    ? `Second-order vegam solves in ${v2.compute_ms.toFixed(3)} ms (median duration ${v2.duration_s.toFixed(3)} s); third-order TOPPRA3 enforces ±${jerkLimit} rad/s³ jerk limits in ${v3.compute_ms.toFixed(3)} ms (median duration ${v3.duration_s.toFixed(3)} s).`
-    : 'Each point shows the median compute time and trajectory duration on each library’s default auto-proposed grid.';
-  $('tradeTitle').textContent = $('output').selectedOptions[0].text + ' + TOPPRA3 (quintic)';
+  const zuegig = rows.find(r => r.engine === 'vegam_zuegig');
+  $('tradeText').textContent = v2 && v3 && zuegig
+    ? `Second-order vegam solves in ${v2.compute_ms.toFixed(3)} ms (median duration ${v2.duration_s.toFixed(3)} s); third-order TOPPRA3 enforces ±${jerkLimit} rad/s³ jerk limits in ${v3.compute_ms.toFixed(3)} ms (median duration ${v3.duration_s.toFixed(3)} s). zuegig has the same limits and passes through the same waypoints, but chooses the motion between them. It takes ${zuegig.compute_ms.toFixed(3)} ms for a shorter motion (median duration ${zuegig.duration_s.toFixed(3)} s).`
+    : 'Each point shows the median compute time and trajectory duration on each library’s default grid.';
   $('engines').innerHTML = Object.values(engines).map(engine =>
     `<span style="--color:var(--${engine[1]})">${engineLabel(engine)}</span>`).join('');
   const plot = $('scatter');
@@ -195,7 +225,7 @@ export function comparison(data) {
   let html = label(0, 12, 'Motion duration (s)', 'start') + label((left+right)/2, bottom+44, 'Compute time (ms) · log scale');
   for (const v of ticks) html += rule(x(v), top, x(v), bottom) + label(x(v), bottom+20, v);
   for (const v of [1.20, 1.30, 1.40, 1.50, 1.60]) html += rule(left, y(v), right, y(v)) + label(left-8, y(v)+4, v.toFixed(2), 'end');
-  const details = r => ` · ${Math.round(r.grid_points)} points · ${r.compute_ms.toFixed(3)} ms compute · ${r.duration_s.toFixed(5)} s motion`;
+  const details = r => ` · ${r.compute_ms.toFixed(3)} ms compute · ${r.duration_s.toFixed(5)} s motion`;
   function inspect(r) {
     $('inspection').innerHTML = engineLabel(engines[r.engine]);
     $('inspection').append(details(r));

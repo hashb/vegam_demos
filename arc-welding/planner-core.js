@@ -25,6 +25,7 @@
 import { ik, linkPoses, translation, cross, sub, robotChain, buildVegamChain, DOF } from './robot.js';
 import { SEAMS, PUSH_ANGLE, LIMITS, HOME } from './cell.js';
 import { collision, cellBoxes } from './collision.js';
+import { onWaypoints, planWaypoints } from '../shared/zuegig.js';
 
 export const MODES = ['frame', 'norm', 'joint'];
 export const SAMPLE_DT = 0.01;
@@ -308,7 +309,7 @@ export function createPlanner({ vegam }) {
     return out;
   }
 
-  function addLimits(c, mode, prog) {
+  function addLimits(c, mode, prog, zuegig = false) {
     const { zones, settings: s } = prog;
     const sEnd = prog.S.at(-1);
     // Speed and jerk zones of the seams that use `model` (all with null).
@@ -331,7 +332,8 @@ export function createPlanner({ vegam }) {
         if (z.kind === 'weld') joint.push([z.s0, z.s1, k.get(z)]);
         if (z.kind === 'skip') joint.push([z.s0, z.s1, Math.min(1, k.get(zones.find((w) => w.kind === 'weld' && w.seam === z.seam)) * s.skipSpeed / s.travel)]);
       }
-      c.jointVelocity(LIMITS.velocity, schedule(joint, sEnd, 1));
+      const scale = schedule(joint, sEnd, 1);
+      c.jointVelocity(LIMITS.velocity, zuegig ? onWaypoints(scale, prog.S) : scale);
     } else {
       c.jointVelocity(LIMITS.velocity);
     }
@@ -377,13 +379,18 @@ export function createPlanner({ vegam }) {
     return out;
   }
 
+  // The `planner` setting times the joint-limited program: 'toppra3' along the
+  // path, or 'zuegig' through its samples. The other modes limit the torch: TOPPRA3 only.
   function plan(prog, mode, { sample = true } = {}) {
+    const zuegig = mode === 'joint' && prog.settings.planner === 'zuegig';
     const path = vegam.Path.cubicSpline(prog.Q.flat(), DOF, 'not-a-knot', prog.S);
     const c = new vegam.Constraints();
     try {
-      addLimits(c, mode, prog);
-      const grid = gridOf(prog);
-      const r = vegam.plan(path, c, { algorithm: 'toppra3', gridpoints: grid });
+      addLimits(c, mode, prog, zuegig);
+      const grid = zuegig ? prog.S : gridOf(prog);
+      const r = zuegig
+        ? planWaypoints(vegam, prog.Q.flat(), DOF, c, { positions: prog.S })
+        : vegam.plan(path, c, { algorithm: 'toppra3', gridpoints: grid });
       if (!r.ok) {
         r.trajectory?.delete();
         throw new Error(`${mode}: ${r.status} ${r.message}`);

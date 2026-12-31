@@ -1,6 +1,7 @@
 // Arc welding demo: three workers plan the welding program with the three
 // travel speed limits, the main thread plays the active plan, lays the beads
 // and plots the travel speed and the limits.
+import { createPlannerSwitch } from '../shared/planner-switch.js';
 import { createScene } from './scene.js';
 import { createPlots, LIMIT_NAMES } from './plots.js';
 import { DEFAULT_SETTINGS, MODES, SAMPLE_DT, seamFrame } from './planner-core.js';
@@ -25,9 +26,15 @@ const FRAMES = SEAMS.map(seamFrame);
 // ---------------------------------------------------------------------------
 // Settings.
 
+const plannerSwitch = createPlannerSwitch({
+  modes: ['joint'],
+  note: 'zuegig plans Joints only. It cannot limit the torch, so TOPPRA3 still plans the other columns. It takes a few seconds for the many waypoints of a seam.',
+});
+
 function readSettings() {
   return {
     ...DEFAULT_SETTINGS,
+    planner: plannerSwitch.planner,
     travel: Number($('travel').value) / 1000,
     weave: $('weave').checked,
     amplitude: Number($('amplitude').value) / 1000,
@@ -51,6 +58,7 @@ function bindPanel(onChange) {
   for (const el of document.querySelectorAll('#settings input, #settings select')) el.addEventListener('input', changed);
   $('settings').onsubmit = (e) => e.preventDefault();
   $('settings').onreset = () => queueMicrotask(changed);
+  plannerSwitch.onChange = onChange;
   changed();
   clearTimeout(timer);
 }
@@ -291,6 +299,7 @@ async function main() {
     play(next, t0);
   }
   for (const b of document.querySelectorAll('#modes button')) b.onclick = () => setMode(b.dataset.mode);
+  plannerSwitch.sync();
   $('show-path').addEventListener('change', (e) => view.showPath(e.target.checked));
   $('show-speed').addEventListener('change', (e) => {
     $('bead-key').hidden = !e.target.checked;

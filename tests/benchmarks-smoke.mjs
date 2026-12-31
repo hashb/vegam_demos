@@ -39,17 +39,38 @@ function checkPlayback(samples) {
   }
 }
 
-const rows = read('ur5e/results/m4-max/summary.csv').trim().split('\n').slice(1);
+const rows = read('ur5e/results/apple-silicon/summary.csv').trim().split('\n').slice(1);
 const recordedMoves = new Set();
 const recordedToppra3 = new Set();
+const recordedZuegig = new Set();
 for (const line of rows) {
   const [output, move, engine, n, , , duration] = line.split(',');
+  assert.ok(['constant', 'quintic', 'waypoints'].includes(output));
   assert.ok(+n >= 3 && +duration > 0, `invalid summary row: ${line}`);
   if (output === 'constant' && engine === 'vegam') recordedMoves.add(move);
   if (output === 'quintic' && engine === 'vegam_toppra3') recordedToppra3.add(move);
+  if (output === 'waypoints' && engine === 'vegam_zuegig') recordedZuegig.add(move);
 }
 assert.deepEqual([...recordedMoves].sort(), ['cross', 'reach', 'short']);
 assert.deepEqual([...recordedToppra3].sort(), ['cross', 'reach', 'short']);
+assert.deepEqual([...recordedZuegig].sort(), ['cross', 'reach', 'short']);
+
+// The page adds these up over the moves of one engine and output.
+const [checkNames, ...checkRows] = read('ur5e/results/apple-silicon/checks.csv').trim().split('\n').map(line => line.split(','));
+assert.equal(checkRows.length, rows.length);
+for (const values of checkRows) {
+  const row = Object.fromEntries(checkNames.map((name, i) => [name, values[i]]));
+  const thirdOrder = ['vegam_toppra3', 'vegam_zuegig'].includes(row.engine);
+  assert.equal(row.waypoints, '18');
+  // Every engine makes the same move, so the joints travel almost equally far.
+  assert.ok(Math.abs(row.displacement_rad / {short: 3.301, cross: 5.527, reach: 6.145}[row.case] - 1) < 0.005);
+  for (const name of ['velocity', 'acceleration', 'jerk']) {
+    const violations = row[name + '_violations'];
+    if (name === 'jerk' && !thirdOrder) assert.equal(violations, '');
+    else assert.equal(+violations > 0, +row[`peak_${name}_ratio`] > 1.001, `${row.engine} ${row.case} ${name}`);
+    if (thirdOrder) assert.equal(violations, '0');
+  }
+}
 
 let count = 0;
 for (const move of ['cross', 'reach', 'short']) {
@@ -78,8 +99,8 @@ for (const move of ['cross', 'reach', 'short']) {
 }
 assert.equal(count, 3 * grids.length);
 
-// Same default 11-pose inputs solved with the native C++ WaypointSolver (v0.0.6).
-const native = { reach: 1.278467064017564, cross: 1.4238286236380802, short: 1.1834738520067778 };
+// Same default 11-pose inputs solved with the native zuegig (v0.0.7).
+const native = { reach: 1.2406253007444352, cross: 1.3866110321911198, short: 0.9605833869534457 };
 for (const [move, duration] of Object.entries(native)) {
   const poses = transfer(move);
   for (const n of waypointCounts) {
@@ -119,5 +140,5 @@ close(second.step.magnitude, 8.96204068212206);
 close(wrist(second), 57.12014420679063);
 assert.ok(wrist(third) <= 1);
 close(second.duration, 1.715545111859205);
-close(third.duration, 1.7938470645779419);
+close(third.duration, 1.7881499320550265);
 console.log(`${2 * count} grid replays, ${3 * waypointCounts.length} waypoint replays and both bookshelf trajectories passed.`);

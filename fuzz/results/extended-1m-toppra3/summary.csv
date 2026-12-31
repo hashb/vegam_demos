@@ -1,0 +1,17 @@
+id,name,cases,passed,expected_reject,solver_fail,oracle_fail,exception,pass_rate_pct,p50_ms,p95_ms,max_ms,worst_v_ratio,worst_a_ratio,worst_j_ratio,worst_aux_ratio,slow_count,worst_time_scaling,wasm_replayable
+hairpin_reversals,Hairpin reversals,80460,80460,0,0,0,0,100,0.73893,4.1714,23.932,1.0005,1.0005,1.0005,,0,,True
+micro_motions,Micro motions,86207,86207,0,0,0,0,100,0.5194,2.8225,26.519,0.0201997,0.997573,1.0005,,0,,True
+stationary_and_duplicates,Stationary & duplicates,86207,86207,0,0,0,0,100,0.60844,2.2726,26.988,1.0005,1.0005,1.0005,,0,,True
+singularity_jumps,Singularity IK jumps,34483,34483,0,0,0,0,100,5.8236,17.23,109.74,1.0005,1.00051,1.0005,,0,,True
+dense_smooth_knots,Dense smooth knots,22989,22989,0,0,0,0,100,2.9958,15.54,77.235,1.0005,1.0005,1.00266,,0,,True
+limit_overshoot_enforcement,Limit overshoot,97702,97702,0,0,0,0,100,1.1988,3.917,15.884,1.00066,1.00122,1.0005,,0,,True
+scaling_and_stiff_ratios,Scaling & stiff ratios,86207,86207,0,0,0,0,100,0.82455,2.3543,23.799,1.0005,1.00063,1.0005,,0,,True
+boundary_acceleration_vibration,Boundary acceleration,86207,86207,0,0,0,0,100,0.6718,1.9311,20.232,1.00051,1.00051,1.0005,,0,,True
+franka_1khz_cycle_quantize,FR3 1 kHz quantization,80460,80460,0,0,0,0,100,1.603,5.1536,30.502,1.0005,1.00049,1.00047,,0,,True
+path_varying_limits,Path-varying limits,80460,77947,0,0,2513,0,96.8767,2.4885,7.4858,81.351,1.01205,1.04987,1.2965,,0,,True
+cartesian_tool_and_redundant,Cartesian tool & 7-DOF,28736,28736,0,0,0,0,100,1.4664,4.7496,25.359,1.0005,1.0005,1.00047,1.00074,0,,False
+dynamic_torque_and_rate,Torque & torque rate,34482,34482,0,0,0,0,100,0.90437,2.5253,14.089,1.0005,,,1.00048,0,,False
+target_duration_sd,Target duration (SD),86206,64655,21551,0,0,0,100,0.82401,2.4684,16.785,0.869524,0.755403,0.655249,,0,,True
+bimanual_and_action_chunks,Bimanual & action chunks,5747,5747,0,0,0,0,100,11.003,44.37,156.81,1.0005,1.00049,1.00049,,0,,True
+position_bounded_blending,Position-bounded blending,34482,34482,0,0,0,0,100,2.6401,8.9387,4833,1.0005,1.0005,1.0005,,0,,False
+monotonicity_and_invariance,Metamorphic invariance,68965,68917,0,0,48,0,99.9304,1.0719,3.5653,19.216,1.0005,1.00052,1.0005,,0,,True

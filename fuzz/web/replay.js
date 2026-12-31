@@ -196,31 +196,44 @@ export function replaySpecimen(vegam, specimen, sampleCount = 301) {
   }
 }
 
-export function buildPythonReproducer(sp) {
-  if (sp.path_type === 'waypoint_solver' || sp.algorithm === 'waypoint_solver') {
-    const wps = sp.waypoints || [];
-    const wpLines = wps.map((row) => `{${row.map((x) => JSON.stringify(x)).join(', ')}}`).join(', ');
-    const vLit = (sp.vmax || []).map((x) => JSON.stringify(x)).join(', ');
-    const aLit = (sp.amax || []).map((x) => JSON.stringify(x)).join(', ');
-    const jLit = (sp.jmax || []).map((x) => JSON.stringify(x)).join(', ');
-    const dof = sp.dof || (wps.length ? wps[0].length : 0);
-    return [
-      '// WaypointSolver is C++/WASM-only (not exposed in Python).',
-      '#include <iostream>',
-      '#include <vegam/all.hpp>',
-      '',
-      'int main() {',
-      `  vegam::Vectors wps = {${wpLines}};`,
-      `  vegam::Vector vmax(${dof}); vmax << ${vLit};`,
-      `  vegam::Vector amax(${dof}); amax << ${aLit};`,
-      `  vegam::Vector jmax(${dof}); jmax << ${jLit};`,
-      '  vegam::algorithm::WaypointSolver solver;',
-      '  auto result = solver.solve(wps, vmax, amax, jmax);',
-      "  std::cout << (result.trajectory ? result.trajectory->duration() : -1.0) << '\n';",
-      '  return 0;',
-      '}',
-    ].join('\n');
+function buildZuegigReproducer(sp) {
+  const lines = [
+    'import numpy as np',
+    'import vegam',
+    'from vegam import constraint',
+    '',
+    `waypoints = np.array(${JSON.stringify(sp.waypoints || [])})`,
+  ];
+  if (sp.scale) {
+    lines.push(`scale = lambda s: float(np.interp(s, ${JSON.stringify(sp.scale.s)}, ${JSON.stringify(sp.scale.v)}))`);
   }
+  const sArg = sp.scale ? ', scale=scale' : '';
+  lines.push('limits = [');
+  for (const [key, cls] of [['vmax', 'JointVelocity'], ['amax', 'JointAcceleration'], ['jmax', 'JointJerk']]) {
+    let limit = sp[key] || sp[`${key}_asym`];
+    // zuegig only takes symmetric jerk limits
+    if (limit && key === 'jmax' && !sp.jmax) limit = limit.map(([lo, hi]) => Math.min(-lo, hi));
+    if (limit) lines.push(`    constraint.${cls}(${JSON.stringify(limit)}${sArg}),`);
+  }
+  lines.push(']');
+  const args = ['waypoints', 'limits'];
+  for (const key of ['lower_bound', 'upper_bound']) {
+    if (sp[key]) args.push(`${key}=np.array(${JSON.stringify(sp[key])})`);
+  }
+  for (const key of ['duration', 'cycle_time']) {
+    if ((sp.options?.[key] || 0) > 0) args.push(`${key}=${sp.options[key]}`);
+  }
+  if (sp.family === 'zuegig') {
+    lines.push('# Some cases of this family also set max_path_deviation or a limit step at each waypoint.');
+    lines.push('# The saved case does not hold those, so the duration can differ.');
+  }
+  lines.push(`result = vegam.plan_waypoints(${args.join(', ')})`);
+  lines.push('print(result.status, result.data.message, result.trajectory.duration if result.trajectory else None)');
+  return lines.join('\n');
+}
+
+export function buildPythonReproducer(sp) {
+  if (sp.algorithm === 'zuegig') return buildZuegigReproducer(sp);
   const lines = [
     'import numpy as np',
     'import vegam',

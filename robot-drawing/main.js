@@ -1,3 +1,4 @@
+import { createPlannerSwitch } from '../shared/planner-switch.js';
 import { bindTrack, createChart, cssVar, drawOverlays } from '../shared/plots.js';
 import { DEFAULT_SETTINGS, RANGES } from './cell.js';
 import { createScene } from './scene.js';
@@ -278,6 +279,12 @@ bindTrack(els.track, () => currentProfile()?.duration || 0, seek);
 const scene = await createScene(els.scene);
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 
+const plannerSwitch = createPlannerSwitch({
+  modes: ['jointsOnly'],
+  note: 'zuegig plans Joints only. It cannot limit the pen speed, so TOPPRA3 still plans the other columns.',
+  onChange: requestPlan,
+});
+
 function readSettings() {
   return {
     preset: state.preset,
@@ -285,6 +292,7 @@ function readSettings() {
     drawSpeed: Number(controls.drawSpeed.input.value),
     toolJerk: Number(controls.toolJerk.input.value),
     blend: Number(controls.blend.input.value),
+    planner: plannerSwitch.planner,
   };
 }
 
@@ -492,4 +500,5 @@ function tick(now) {
   scene.render();
 }
 requestAnimationFrame(tick);
+plannerSwitch.sync();
 requestPlan();

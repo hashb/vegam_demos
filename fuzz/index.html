@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TOPP fuzzing suite · vegam demos</title>
-  <meta name="description" content="Large-scale issue-driven TOPP fuzzing dashboard for vegam covering 12 robotics repositories, 18 stress families, a 10-invariant oracle, and live WASM specimen replay.">
+  <meta name="description" content="Large-scale issue-driven TOPP fuzzing dashboard for vegam covering 12 robotics repositories, 20 stress families, a 10-invariant oracle, and live WASM specimen replay.">
   <script src="../theme.js"></script>
   <link rel="stylesheet" href="../theme.css">
   <link rel="stylesheet" href="web/style.css">
@@ -46,6 +46,13 @@
             <option value="standard">Standard 9.3K (Python · 9,270 cases)</option>
           </select>
         </label>
+        <label>Planner
+          <select id="plannerSelect" aria-label="Select planner">
+            <option value="mixed" selected>All planners</option>
+            <option value="toppra3">TOPPRA3</option>
+            <option value="zuegig">zuegig</option>
+          </select>
+        </label>
         <label>Plan options
           <select id="presetSelect" aria-label="Select plan options preset">
             <option value="fast" selected>Fast</option>
@@ -63,6 +70,7 @@
 
     <section id="checks">
       <h2>What the fuzzer checks &amp; where failures occur</h2>
+      <p class="lead" id="plannerNote" hidden></p>
       <p class="lead">Every feasible trajectory is verified by a 10-invariant oracle on a dense merged time grid (uniform samples plus all gridpoint knots; escalating automatically to 2,001 samples near limits or at exact controller ticks). Red and amber cards pinpoint the exact areas with failures in the active dataset.</p>
       <div class="panel padded" id="hotspotsPanel"></div>
       <div class="checks-grid" id="checksGrid"></div>
@@ -169,7 +177,7 @@
 
     <section id="inspector">
       <h2>Live WASM case inspector</h2>
-      <p class="lead">Inspect failures, near-limit outliers, and representative trajectories across every family. Joint-limit specimens re-solve live in WebAssembly; torque, position-bounded, and invalid specimens show native Python diagnostics.</p>
+      <p class="lead">Inspect failures, near-limit outliers, and representative trajectories across every family. Joint-limit specimens re-solve live in WebAssembly; torque, position-bounded, invalid, and zuegig specimens show native diagnostics.</p>
       <div class="panel">
         <div class="toolbar inspector-bar">
           <label>Filter <select id="specFilter" aria-label="Filter cases"></select></label>

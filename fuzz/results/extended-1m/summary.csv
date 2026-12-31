@@ -1,20 +1,21 @@
 id,name,cases,passed,expected_reject,solver_fail,oracle_fail,exception,pass_rate_pct,p50_ms,p95_ms,max_ms,worst_v_ratio,worst_a_ratio,worst_j_ratio,worst_aux_ratio,slow_count,worst_time_scaling,wasm_replayable
-hairpin_reversals,Hairpin reversals,70000,70000,0,0,0,0,100,0.88091,4.2314,95.659,1.0005,1.0005,1.0005,,0,,True
-micro_motions,Micro motions,75000,75000,0,0,0,0,100,0.99925,4.4163,44.539,0.0841936,1.0005,1.0005,,0,,True
-stationary_and_duplicates,Stationary & duplicates,75000,75000,0,0,0,0,100,0.45285,2.2484,38.122,1.0005,1.00051,1.00063,,0,,True
-singularity_jumps,Singularity IK jumps,30000,30000,0,0,0,0,100,6.0548,41.248,866.19,1.0005,1.0005,1.00049,,0,,True
-dense_smooth_knots,Dense smooth knots,20000,20000,0,0,0,0,100,1.0601,14.084,172.98,1.00173,1.0005,1.00051,,0,,True
-limit_overshoot_enforcement,Limit overshoot,85000,84940,0,0,60,0,99.9294,0.63343,3.508,27.641,1.04283,1.03334,1.00068,,1183,5.35036,True
-scaling_and_stiff_ratios,Scaling & stiff ratios,75000,75000,0,0,0,0,100,1.0845,4.2418,47.211,1.0005,1.00051,1.00072,,0,,True
-boundary_acceleration_vibration,Boundary acceleration,75000,75000,0,0,0,0,100,1.219,3.1001,125.76,1.0005,1.00051,1.0005,,0,,True
-franka_1khz_cycle_quantize,FR3 1 kHz quantization,70000,70000,0,0,0,0,100,1.8082,5.107,90.03,1.00049,1.00048,1.00042,,0,,True
-path_varying_limits,Path-varying limits,70000,69669,0,0,331,0,99.5271,2.828,9.9869,161.69,1.01474,1.03434,1.05623,,17,1.24665,True
-cartesian_tool_and_redundant,Cartesian tool & 7-DOF,25000,25000,0,0,0,0,100,1.68,5.1443,27.205,1.00049,1.00051,1.00049,1.00063,0,,False
-dynamic_torque_and_rate,Torque & torque rate,30000,30000,0,0,0,0,100,0.64227,1.4772,9.7489,1.0005,,,1.00156,0,,False
-target_duration_sd,Target duration (SD),75000,56250,18750,0,0,0,100,0.89593,2.3892,17.418,0.86961,0.756036,0.655885,,0,,True
-bimanual_and_action_chunks,Bimanual & action chunks,5000,5000,0,0,0,0,100,36.517,486.24,1961.6,1.00049,1.00046,1.00048,,794,2.52579,True
-position_bounded_blending,Position-bounded blending,30000,30000,0,0,0,0,100,3.7248,16.694,5497.3,1.0005,1.0005,1.00049,,1,1.12711,False
-monotonicity_and_invariance,Metamorphic invariance,60000,59942,0,0,58,0,99.9033,1.1679,2.9397,19.699,1.0005,1.00051,1.00068,,0,,True
-adversarial_invalid_inputs,Adversarial invalid inputs,60000,0,60000,0,0,0,100,0.056916,0.89412,7.0972,,,,,0,,False
-toppra_vs_toppra3_parity,TOPPRA vs TOPPRA3,60000,60000,0,0,0,0,100,1.8243,5.3191,104.92,1.0005,1.0005,1.00063,,0,,True
-waypoint_solver,WaypointSolver,10000,9997,0,0,0,3,99.97,4.5205,13.424,32.216,1,1,1,,0,,False
+hairpin_reversals,Hairpin reversals,66986,66986,0,0,0,0,100,0.67092,3.8348,26.53,1.0005,1.0005,1.0005,,0,,True
+micro_motions,Micro motions,71771,71771,0,0,0,0,100,0.45677,2.0748,21.744,0.0841936,1.0005,1.0005,,0,,True
+stationary_and_duplicates,Stationary & duplicates,71771,71771,0,0,0,0,100,0.54493,1.9671,19.606,1.0005,1.0005,1.0005,,0,,True
+singularity_jumps,Singularity IK jumps,28709,28709,0,0,0,0,100,5.2246,16.494,69.962,1.0005,1.00051,1.00049,,0,,True
+dense_smooth_knots,Dense smooth knots,19139,19139,0,0,0,0,100,1.2707,6.8822,34.532,1.0005,1.0005,1.00076,,0,,True
+limit_overshoot_enforcement,Limit overshoot,81340,81283,0,0,57,0,99.9299,0.67308,2.6389,25.507,1.04274,1.03334,1.00049,,1140,5.35036,True
+scaling_and_stiff_ratios,Scaling & stiff ratios,71771,71771,0,0,0,0,100,0.96297,2.6674,17.75,1.0005,1.00063,1.0005,,0,,True
+boundary_acceleration_vibration,Boundary acceleration,71771,71771,0,0,0,0,100,0.77701,2.1029,14.796,1.00051,1.00051,1.0005,,0,,True
+franka_1khz_cycle_quantize,FR3 1 kHz quantization,66985,66985,0,0,0,0,100,1.8331,5.547,26.071,1.0005,1.00049,1.00047,,0,,True
+path_varying_limits,Path-varying limits,66985,65652,0,0,1333,0,98.01,2.4735,6.9765,78.992,1.01205,1.03422,1.2965,,2,1.06827,True
+cartesian_tool_and_redundant,Cartesian tool & 7-DOF,23923,23923,0,0,0,0,100,1.512,4.6139,14.989,1.0005,1.00049,1.00047,1.00222,0,,False
+dynamic_torque_and_rate,Torque & torque rate,28708,28708,0,0,0,0,100,0.92403,2.069,13.255,1.0005,,,1.00066,0,,False
+target_duration_sd,Target duration (SD),71770,53828,17942,0,0,0,100,0.95793,2.5799,25.177,0.86961,0.756036,0.654691,,0,,True
+bimanual_and_action_chunks,Bimanual & action chunks,4784,4784,0,0,0,0,100,12.249,48.964,224.32,1.0005,1.00048,1.00049,,0,,True
+position_bounded_blending,Position-bounded blending,28708,28708,0,0,0,0,100,3.0284,10.002,4593.5,1.0005,1.0005,1.0005,,0,,False
+monotonicity_and_invariance,Metamorphic invariance,57416,57375,0,0,41,0,99.9286,1.2029,3.6597,14.986,1.0005,1.00052,1.0005,,0,,True
+adversarial_invalid_inputs,Adversarial invalid inputs,57416,0,57416,0,0,0,100,0.015174,1.0842,9.3196,,,,,0,,False
+toppra_vs_toppra3_parity,TOPPRA vs TOPPRA3,57416,57416,0,0,0,0,100,1.618,4.9665,17.474,1.00053,1.00053,1.0005,,0,,True
+zuegig,Zuegig,23923,23923,0,0,0,0,100,4.4214,19.514,156.68,1,1,1,,0,,False
+cartesian_6dof_flips,6-DOF Cartesian & flips,28708,28708,0,0,0,0,100,6.1806,32.821,312.39,1.0005,1.0005,1.0005,1.0005,0,,False

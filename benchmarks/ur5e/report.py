@@ -13,12 +13,15 @@ STYLES = {
     "toppra_cpp": ("TOPPRA C++", "#bb481d", "^"),
     "toppra_python": ("TOPPRA Python", "#7950b4", "s"),
     "vegam_toppra3": ("vegam (TOPPRA3)", "#0b7285", "P"),
+    "vegam_zuegig": ("vegam (zuegig)", "#b0267a", "X"),
 }
 TITLES = {
-    "cubic": "Cubic spline",
     "constant": "Constant acceleration",
     "quintic": "Quintic spline (TOPPRA3)",
+    "waypoints": "Through the waypoints (zuegig)",
 }
+# Shown below the second-order engines in every chart.
+THIRD_ORDER = ("quintic", "waypoints")
 PHASES = {
     "preprocessing_ms": "Preprocessing",
     "parameterization_ms": "Solving",
@@ -69,7 +72,7 @@ def aggregate(rows, per_path):
     return results
 
 
-def chart(output, pooled, by_path, quintic_pooled, quintic_by_path, target):
+def chart(output, pooled, by_path, third_pooled, third_by_path, target):
     from matplotlib.figure import Figure
     from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
 
@@ -78,8 +81,8 @@ def chart(output, pooled, by_path, quintic_pooled, quintic_by_path, target):
     fig.text(
         0.071,
         0.905,
-        "Constant joint limits (±π rad/s, ±15 rad/s², ±200 rad/s³ for TOPPRA3)    •    "
-        "Default auto-proposed grids    •    Position samples every 2 ms",
+        "Constant joint limits (±π rad/s, ±15 rad/s², ±200 rad/s³ for TOPPRA3 and zuegig)    •    "
+        "The same 18 waypoints    •    Position samples every 2 ms",
         size=11.5,
         color=SUBTLE,
     )
@@ -91,13 +94,12 @@ def chart(output, pooled, by_path, quintic_pooled, quintic_by_path, target):
     phases = [fig.add_subplot(layout[1, 3 * i : 3 * i + 3]) for i in range(len(PHASES))]
 
     rows = {r["engine"]: r for r in pooled}
-    for r in quintic_pooled:
+    for r in third_pooled:
         rows[r["engine"]] = r
     ordered = [engine for engine in STYLES if engine in rows]
     y = np.arange(len(ordered))
     labels = [
-        f"{STYLES[e][0]}\n(n={int(round(rows[e]['grid_points']))})"
-        for e in ordered
+        STYLES[e][0] + ("" if e == "vegam_zuegig" else f"\n(n={int(round(rows[e]['grid_points']))})") for e in ordered
     ]
 
     def style_log_x(axis, title, show_ylabels, headroom=1.8):
@@ -147,7 +149,7 @@ def chart(output, pooled, by_path, quintic_pooled, quintic_by_path, target):
         draw_bars(axis, PHASES[phase] + " (ms)", phase, show_ylabels=(i == 0), headroom=2.2)
 
     cases = sorted({r["case"] for r in by_path})
-    by_case = {(r["engine"], r["case"]): r["duration_s"] for r in (*by_path, *quintic_by_path)}
+    by_case = {(r["engine"], r["case"]): r["duration_s"] for r in (*by_path, *third_by_path)}
     for case, marker, color in zip(cases, ("s", "D", "o"), ("#4a6176", "#1463b0", "#007765"), strict=True):
         xs = [by_case[e, case] for e in ordered if (e, case) in by_case]
         ys = [idx for idx, e in enumerate(ordered) if (e, case) in by_case]
@@ -177,7 +179,8 @@ def chart(output, pooled, by_path, quintic_pooled, quintic_by_path, target):
         0.071,
         0.026,
         "Bars show medians; whiskers span 10th–90th percentiles across paths and repeats. "
-        "n is the median auto-proposed grid size. TOPPRA3 uses QuinticSpline with enforcement on.",
+        "n is the median grid size, which each engine picks itself.\n"
+        "TOPPRA3 uses QuinticSpline with enforcement on. zuegig chooses its own motion between the waypoints.",
         fontsize=10.0,
         color=SUBTLE,
     )
@@ -202,15 +205,15 @@ def summarize(directory):
 
     pooled = read_summary(directory / "scaling.csv")
     by_path = read_summary(directory / "summary.csv")
-    quintic_pooled = [r for r in pooled if r["output"] == "quintic"]
-    quintic_by_path = [r for r in by_path if r["output"] == "quintic"]
-    for output in sorted({r["output"] for r in pooled} - {"quintic"}):
+    third_pooled = [r for r in pooled if r["output"] in THIRD_ORDER]
+    third_by_path = [r for r in by_path if r["output"] in THIRD_ORDER]
+    for output in sorted({r["output"] for r in pooled} - set(THIRD_ORDER)):
         chart(
             output,
             [r for r in pooled if r["output"] == output],
             [r for r in by_path if r["output"] == output],
-            quintic_pooled,
-            quintic_by_path,
+            third_pooled,
+            third_by_path,
             directory / f"{output}.png",
         )
 

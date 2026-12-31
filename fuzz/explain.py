@@ -51,6 +51,28 @@ CHECK_LABELS: dict[str, str] = {
     "expected_reject_but_ok": "Invalid input was accepted",
     "wrong_reject_status": "Unexpected rejection code",
     "empty_reject_message": "Empty failure message",
+    "waypoint_interpolation": "Trajectory missed a waypoint",
+    "waypoint_times_size": "Wrong number of waypoint times",
+    "waypoint_time_bounds": "Waypoint times out of order",
+    "path_deviation_limit": "Strayed too far from the waypoint polyline",
+    "discontinuity": "Jump in the motion",
+    "arc_length_bloat": "Detour between waypoints",
+    "blended_arc_bloat": "Detour around blended corners",
+    "tool_arc_bloat": "Detour of the tool",
+    "speed_chatter": "Speed goes up and down repeatedly",
+    "resampling_chatter": "Speed chatter after adding waypoints",
+    "resampling_invariance": "Adding waypoints changed the duration",
+    "dense_reversal": "Moved backward between dense waypoints",
+    "collinear_reversal": "Moved backward on a straight line",
+    "collinear_deviation": "Left a straight line",
+    "collinear_slowdown": "Slower than a direct straight-line move",
+    "polygon_slowdown": "Slower than stopping at each corner",
+    "slower_than_stop_all": "Slower than stopping at each waypoint",
+    "toppra3_slowdown": "TOPPRA3 much slower than TOPPRA",
+    "zuegig_vs_toppra3_slowdown": "zuegig much slower than TOPPRA3",
+    "zuegig_resample_slowdown": "Adding waypoints slowed zuegig down",
+    "zuegig_resample_reversal": "Adding waypoints made zuegig move backward",
+    "zuegig_exception": "zuegig raised an exception",
 }
 
 STATUS_LABELS: dict[str, str] = {
@@ -72,6 +94,7 @@ _PATH_TYPE_LABELS: dict[str, str] = {
     "hermite": "cubic Hermite spline",
     "spline_smoothed": "smoothed cubic spline",
     "invalid": "deliberately invalid input",
+    "zuegig": "motion",
 }
 
 _FAMILY_HUMAN_CONTEXT: dict[str, str] = {
@@ -93,6 +116,8 @@ _FAMILY_HUMAN_CONTEXT: dict[str, str] = {
     "monotonicity_and_invariance": "metamorphic scaling/consistency check",
     "adversarial_invalid_inputs": "invalid input contract test",
     "toppra_vs_toppra3_parity": "2nd-order vs jerk-limited comparison",
+    "zuegig": "motion planned through waypoints",
+    "cartesian_6dof_flips": "6-joint Cartesian path with wrist flips",
 }
 
 
@@ -135,6 +160,7 @@ def _describe_test(sp: dict[str, Any]) -> str:
     algo = {
         "toppra3": "jerk-limited TOPPRA3",
         "toppra": "2nd-order TOPPRA",
+        "zuegig": "zuegig",
         "auto": "auto-selected solver",
     }.get(algo_raw, algo_raw)
     ct = float((sp.get("options") or {}).get("cycle_time") or 0.0)
@@ -366,7 +392,9 @@ def explain_specimen(sp: dict[str, Any]) -> dict[str, Any]:
     return {"title": title, "summary": summary, "why_failed": why}
 
 
-def explain_family_reason(family: dict[str, Any], reason_entry: dict[str, Any], sample_msg: str = "") -> dict[str, Any]:
+def explain_family_reason(
+    family: dict[str, Any], reason_entry: dict[str, Any], sample_msg: str = "", planner: str = "mixed"
+) -> dict[str, Any]:
     """Return a readable note entry for a ``family.top_failure_reasons`` item."""
     reason = str(reason_entry.get("reason") or "")
     count = int(reason_entry.get("count") or 0)
@@ -390,7 +418,13 @@ def explain_family_reason(family: dict[str, Any], reason_entry: dict[str, Any], 
                 "j_ratio": family.get("worst_j_ratio"),
             },
         }
-        if checks == ["vel_limit"] and family.get("worst_v_ratio") is not None:
+        if planner == "zuegig" and family.get("id") == "path_varying_limits":
+            text = (
+                "zuegig uses one limit per waypoint segment and samples a limit function to find the lowest value there. "
+                "These cases drop the limits over only 0.1–5% of the path, and the drop fell between two samples. "
+                "Limits given as points instead of a function are not sampled."
+            )
+        elif checks == ["vel_limit"] and family.get("worst_v_ratio") is not None:
             vr = family["worst_v_ratio"]
             text = (
                 f"Joint velocity peaked up to {vr:.4f}× (+{(vr - 1.0) * 100:.2f}% over the limit) between grid points "
@@ -464,6 +498,7 @@ def enrich_directory(target_dir: Path) -> None:
     specimens = spec_bundle.get("specimens") or []
     sample_msgs = _collect_sample_messages(target_dir, specimens)
 
+    planner = (summary.get("meta") or {}).get("planner", "mixed")
     for fam in summary.get("families", []):
         fid = fam.get("id", "")
         notes = []
@@ -471,7 +506,7 @@ def enrich_directory(target_dir: Path) -> None:
             reason = entry.get("reason", "")
             prefix = reason.split(":", 1)[0]
             msg = sample_msgs.get((fid, reason)) or sample_msgs.get((fid, prefix)) or ""
-            notes.append(explain_family_reason(fam, entry, msg))
+            notes.append(explain_family_reason(fam, entry, msg, planner))
         fam["failure_notes"] = notes
 
     for sp in specimens:

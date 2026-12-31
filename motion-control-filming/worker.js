@@ -2,16 +2,10 @@ import createVegam from '../wasm/vegam/vegam.js';
 import { createFilmPlanner } from './planner-core.js';
 
 const ready = createVegam().then(createFilmPlanner);
-self.onmessage = async ({ data: { id, cue } }) => {
+self.onmessage = async ({ data: { id, cue, planner } }) => {
   try {
-    const takes = (await ready).planModes(cue);
-    const buffers = new Set();
-    for (const take of [takes.timed, takes.fastest, takes.joint]) {
-      for (const value of Object.values(take)) {
-        if (ArrayBuffer.isView(value)) buffers.add(value.buffer);
-      }
-    }
-    self.postMessage({ id, takes }, [...buffers]);
+    // Copied, not transferred: the planner keeps the takes that do not depend on the cue.
+    self.postMessage({ id, takes: (await ready).planModes(cue, planner) });
   } catch (error) {
     self.postMessage({ id, error: error.message });
   }

@@ -6,7 +6,7 @@ import { replaySpecimen } from '../fuzz/web/replay.js';
 
 const readJson = (rel) => JSON.parse(readFileSync(new URL('../' + rel, import.meta.url), 'utf8'));
 
-function checkDataset(dir, minCases, expectedFamilies = 18) {
+function checkDataset(dir, minCases, expectedFamilies, planner) {
   const summary = readJson(`${dir}/summary.json`);
   const specBundle = readJson(`${dir}/specimens.json`);
 
@@ -17,10 +17,12 @@ function checkDataset(dir, minCases, expectedFamilies = 18) {
   assert.ok(Number.isFinite(summary.totals.pass_rate_pct));
   assert.ok(summary.totals.median_solve_ms >= 0 && Number.isFinite(summary.totals.median_solve_ms));
 
+  if (minCases === 1000000) assert.equal(summary.meta.planner, planner, `${dir}: wrong planner`);
+
   let sumCases = 0;
   for (const fam of summary.families) {
     assert.ok(fam.cases > 0, `${dir}: family ${fam.id} has 0 cases`);
-    if (fam.id !== 'waypoint_solver') {
+    if (!['zuegig', 'cartesian_6dof_flips'].includes(fam.id)) {
       assert.ok(fam.issues.length > 0, `${dir}: family ${fam.id} has no mapped issues`);
     }
     assert.equal(
@@ -34,7 +36,8 @@ function checkDataset(dir, minCases, expectedFamilies = 18) {
 
   for (const repo of summary.repos) {
     assert.ok(repo.issue_count >= 1, `${dir}: repo ${repo.id} has no issues`);
-    assert.ok(repo.cases > 0, `${dir}: repo ${repo.id} has 0 linked cases`);
+    // A run with one planner leaves out the only family of some repositories
+    if (!['toppra3', 'zuegig'].includes(planner)) assert.ok(repo.cases > 0, `${dir}: repo ${repo.id} has 0 linked cases`);
   }
 
   assert.ok(Array.isArray(specBundle.specimens) && specBundle.specimens.length >= expectedFamilies);
@@ -100,18 +103,27 @@ function replayCheck(vegam, label, specBundle, maxReplays, datasetVersion) {
 
 const std = checkDataset('fuzz/results', 5000, 18);
 const stdStrict = checkDataset('fuzz/results/strict', 5000, 18);
-const ext = checkDataset('fuzz/results/extended-1m', 1000000, 19);
-const extStrict = checkDataset('fuzz/results/extended-1m-strict', 1000000, 19);
-assert.equal(ext.summary.meta.total_cases, 1000000, `Expected exactly 1000000 extended cases`);
-assert.equal(extStrict.summary.meta.total_cases, 1000000, `Expected exactly 1000000 extended-strict cases`);
+const ext = checkDataset('fuzz/results/extended-1m', 1000000, 20, 'mixed');
+const extStrict = checkDataset('fuzz/results/extended-1m-strict', 1000000, 20, 'mixed');
+const toppra3 = checkDataset('fuzz/results/extended-1m-toppra3', 1000000, 16, 'toppra3');
+const toppra3Strict = checkDataset('fuzz/results/extended-1m-toppra3-strict', 1000000, 16, 'toppra3');
+const zuegig = checkDataset('fuzz/results/extended-1m-zuegig', 1000000, 14, 'zuegig');
+for (const { summary } of [ext, extStrict, toppra3, toppra3Strict, zuegig]) {
+  assert.equal(summary.meta.total_cases, 1000000, 'Expected exactly 1000000 extended cases');
+  assert.equal(summary.meta.vegam_version, ext.summary.meta.vegam_version);
+}
+assert.ok(zuegig.specBundle.specimens.every((s) => s.algorithm === 'zuegig'));
 
 const vegam = await createVegam();
 const rStd = replayCheck(vegam, 'standard', std.specBundle, 20, std.summary.meta.vegam_version);
 const rExt = replayCheck(vegam, 'extended-1m', ext.specBundle, 20, ext.summary.meta.vegam_version);
 
+const rToppra3 = replayCheck(vegam, 'extended-1m-toppra3', toppra3.specBundle, 20, toppra3.summary.meta.vegam_version);
+
 console.log(
   `fuzz-smoke passed (wasm v${vegam.version()}): standard (${std.summary.meta.total_cases} cases, ${rStd.replayed} replays/${rStd.okCount} ok), ` +
   `standard-strict (${stdStrict.summary.meta.total_cases} cases), ` +
   `extended-1m (${ext.summary.meta.total_cases} cases, ${rExt.replayed} replays/${rExt.okCount} ok), ` +
-  `extended-1m-strict (${extStrict.summary.meta.total_cases} cases).`,
+  `extended-1m-strict (${extStrict.summary.meta.total_cases} cases), ` +
+  `toppra3 (${rToppra3.replayed} replays/${rToppra3.okCount} ok), toppra3-strict, zuegig.`,
 );

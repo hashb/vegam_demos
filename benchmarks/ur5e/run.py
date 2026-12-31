@@ -18,19 +18,32 @@ for variable in ("OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THRE
 import numpy as np
 import toppra
 from report import STYLES, summarize, write_csv
-from workload import ACCELERATION, CASES, JERK, KNOTS, VELOCITY, sample_times, waypoints
+from workload import (
+    ACCELERATION,
+    CASES,
+    FILTER,
+    JERK,
+    KNOTS,
+    VELOCITY,
+    filter_waypoints,
+    sample_times,
+    waypoints,
+)
 
 import vegam
-import vegam.compat.toppra as compat
 
 SECOND_ORDER_ENGINES = ("vegam", "toppra_python", "toppra_cpp", "toppra_cpp_optimized")
-THIRD_ORDER_ENGINES = ("vegam_toppra3",)
 ENGINES = tuple(STYLES)
-OUTPUTS = {"cubic": "ParametrizeSpline", "constant": "ParametrizeConstAccel"}
+# Every engine has one kind of output: constant path acceleration for the second-order ones.
+SECOND_ORDER_OUTPUT = "constant"
+THIRD_ORDER_ENGINES = {"quintic": "vegam_toppra3", "waypoints": "vegam_zuegig"}
 PATHS = {case: waypoints(case) for case in CASES}
+# Every engine gets the same waypoints: those that the filter keeps.
+KEPT = {case: filter_waypoints(way, FILTER) for case, way in PATHS.items()}
 VLIM = np.full(6, VELOCITY)
 ALIM = np.full(6, ACCELERATION)
 JLIM = np.full(6, JERK)
+CHECK_STEP = 1e-4  # seconds, finer than the 2 ms output to find short violations
 
 
 def load_cpp(directory):
@@ -44,9 +57,9 @@ def load_cpp(directory):
     print("Loaded", cpp.__file__, flush=True)
 
 
-def prepare(engine, way):
+def prepare(engine, way, knots):
     if engine == "vegam":
-        path = vegam.SplineInterpolator(way, bc_type="natural")
+        path = vegam.SplineInterpolator(way, knots, bc_type="natural")
         constraints = [
             vegam.constraint.JointVelocity(VLIM),
             vegam.constraint.JointAcceleration(ALIM),
@@ -54,15 +67,23 @@ def prepare(engine, way):
         options = vegam.PlanOptions(enforcement=vegam.LimitEnforcementOptions(enabled=False))
         solver = vegam.algorithm.TOPPRA(path, constraints, options)
     elif engine == "vegam_toppra3":
-        path = vegam.SplineInterpolator(way, bc_type="natural")
+        path = vegam.SplineInterpolator(way, knots, bc_type="natural")
         constraints = [
             vegam.constraint.JointVelocity(VLIM),
             vegam.constraint.JointAcceleration(ALIM),
             vegam.constraint.JointJerk(JLIM),
         ]
         solver = vegam.algorithm.TOPPRA3(path, constraints, vegam.fast_plan_options())
+    elif engine == "vegam_zuegig":
+        # No path to fit: zuegig chooses the motion between the waypoints.
+        path = way
+        solver = [
+            vegam.constraint.JointVelocity(VLIM),
+            vegam.constraint.JointAcceleration(ALIM),
+            vegam.constraint.JointJerk(JLIM),
+        ]
     elif engine == "toppra_python":
-        path = toppra.SplineInterpolator(KNOTS, way, bc_type="natural")
+        path = toppra.SplineInterpolator(knots, way, bc_type="natural")
         constraints = [
             toppra.constraint.JointVelocityConstraint(VLIM),
             toppra.constraint.JointAccelerationConstraint(ALIM),
@@ -70,7 +91,7 @@ def prepare(engine, way):
         solver = toppra.algorithm.TOPPRA(constraints, path, solver_wrapper="seidel")
     else:
         bc = cpp.BoundaryCond("natural")
-        path = cpp.PiecewisePolyPath.CubicSpline(way, KNOTS, [bc, bc])
+        path = cpp.PiecewisePolyPath.CubicSpline(way, knots, [bc, bc])
         constraints = [
             cpp.LinearJointVelocity(-VLIM, VLIM),
             cpp.LinearJointAcceleration(-ALIM, ALIM),
@@ -80,7 +101,12 @@ def prepare(engine, way):
     return path, solver
 
 
-def solve(engine, solver):
+def solve(engine, path, solver):
+    if engine == "vegam_zuegig":
+        result = vegam.plan_waypoints(path, solver)
+        if not result.ok:
+            raise RuntimeError(f"{engine} solve failed: {result.data.status} ({result.data.message})")
+        return result
     if engine in ("vegam", "vegam_toppra3"):
         data = solver.compute_parameterization()
         if data.status != vegam.ReturnCode.OK:
@@ -97,27 +123,56 @@ def solve(engine, solver):
     return data.gridpoints, data.parametrization  # C++ constructors take squared speeds.
 
 
-def construct(engine, output, path, solver, solved):
-    if engine == "vegam":
-        if output == "constant":
-            return solved.gridpoints, solver.core.make_parameterizer()
-        speeds, _ = solved._toppra_profile()
-        return solved.gridpoints, compat.ParametrizeSpline(path, solved.gridpoints, speeds)
-    if engine == "vegam_toppra3":
+def construct(engine, path, solver, solved):
+    if engine in ("vegam", "vegam_toppra3"):
         return solved.gridpoints, solver.core.make_parameterizer()
+    if engine == "vegam_zuegig":
+        return path, solved.trajectory
     grid, profile = solved
     api = toppra if engine == "toppra_python" else cpp
-    return grid, getattr(api, OUTPUTS[output])(path, grid, profile)
+    return grid, api.ParametrizeConstAccel(path, grid, profile)
+
+
+def limit_use(trajectory, engine):
+    """Peak use of each limit, and how often a joint goes over it.
+
+    One violation is a stretch in which one joint stays more than 0.1% over its limit.
+    The second-order engines have no jerk limit, so their jerk is left blank.
+    """
+    times = np.linspace(0, trajectory.duration, int(np.ceil(trajectory.duration / CHECK_STEP)) + 1)
+    result = {}
+    for order, (name, limit) in enumerate((("velocity", VLIM), ("acceleration", ALIM), ("jerk", JLIM)), 1):
+        if name == "jerk" and engine not in THIRD_ORDER_ENGINES.values():
+            result |= {"peak_jerk_ratio": "", "jerk_violations": ""}
+            continue
+        ratio = np.abs(trajectory(times, order)) / limit
+        over = np.pad(ratio > 1.001, ((1, 0), (0, 0)))
+        result[f"peak_{name}_ratio"] = float(ratio.max())
+        result[f"{name}_violations"] = int(np.sum(over[1:] & ~over[:-1]))
+    return result
+
+
+def joint_displacement(trajectory):
+    """Total joint travel in radians: the distance each joint moves, added up over all six."""
+    times = np.linspace(0, trajectory.duration, int(np.ceil(trajectory.duration / CHECK_STEP)) + 1)
+    return float(np.abs(np.diff(trajectory(times), axis=0)).sum())
+
+
+def path_deviation(trajectory, way):
+    """Largest distance, in the worst joint, from the smooth path through all 41 waypoints."""
+    path = vegam.SplineInterpolator(way, KNOTS, bc_type="natural")(np.linspace(0, 1, 4001))
+    samples = trajectory(np.linspace(0, trajectory.duration, 1001))
+    return max(float(np.min(np.max(np.abs(path - q), axis=1))) for q in samples)
 
 
 def trial(engine, case, output, check=False):
-    way = PATHS[case]
+    way, knots = PATHS[case][KEPT[case]], KNOTS[KEPT[case]]
     t0 = perf_counter_ns()
-    path, solver = prepare(engine, way)
+    path, solver = prepare(engine, way, knots)
     t1 = perf_counter_ns()
-    solved = solve(engine, solver)
+    solved = solve(engine, path, solver)
     t2 = perf_counter_ns()
-    grid, trajectory = construct(engine, output, path, solver, solved)
+    grid, trajectory = construct(engine, path, solver, solved)
     duration = float(trajectory.duration)
     t3 = perf_counter_ns()
     times = sample_times(duration)
@@ -125,9 +180,15 @@ def trial(engine, case, output, check=False):
     t4 = perf_counter_ns()
 
     if check:
-        if len(grid) < 3 or not np.all(np.diff(grid) > 0):
-            raise ValueError(f"Invalid grid for {engine}: {len(grid)} points")
-        np.testing.assert_allclose(grid[[0, -1]], path.path_interval, atol=1e-12, rtol=0)
+        if engine == "vegam_zuegig":
+            arrivals = np.asarray(trajectory.waypoint_times)
+            if arrivals.shape != (len(path),) or not np.all(np.diff(arrivals) > 0):
+                raise ValueError(f"Invalid waypoint times for {engine}")
+            np.testing.assert_allclose(trajectory(arrivals), path, atol=1e-7, rtol=0)
+        else:
+            if len(grid) < 3 or not np.all(np.diff(grid) > 0):
+                raise ValueError(f"Invalid grid for {engine}: {len(grid)} points")
+            np.testing.assert_allclose(grid[[0, -1]], path.path_interval, atol=1e-12, rtol=0)
         if engine == "vegam" and solver.options.enforcement.enabled:
             raise ValueError("Unexpected enforcement on second-order vegam")
         if engine == "vegam_toppra3" and not solved.limits_satisfied:
@@ -136,8 +197,10 @@ def trial(engine, case, output, check=False):
             raise ValueError(f"Invalid C++ trajectory for {engine}")
         if positions.shape != (len(times), 6) or not np.isfinite(positions).all():
             raise ValueError(f"Invalid sampled positions for {engine}")
-        np.testing.assert_allclose(positions[[0, -1]], way[[0, -1]], atol=1e-9, rtol=0)
-        if engine == "vegam_toppra3":
+        # zuegig integrates its motion from the start, so it ends a few nanoradians off.
+        tolerance = 1e-7 if engine == "vegam_zuegig" else 1e-9
+        np.testing.assert_allclose(positions[[0, -1]], way[[0, -1]], atol=tolerance, rtol=0)
+        if engine in THIRD_ORDER_ENGINES.values():
             np.testing.assert_allclose(trajectory(np.array([0.0, duration]), 1), 0, atol=1e-6)
             speeds = None
         else:
@@ -151,14 +214,13 @@ def trial(engine, case, output, check=False):
             if not np.isfinite(speeds).all() or not np.all(speeds[1:-1] > 0):
                 raise ValueError(f"Unexpected interior stop for {engine}")
         ratios = dict(
+            waypoints=len(way),
             grid_points=len(grid),
             duration_s=duration,
-            peak_velocity_ratio=float(np.max(np.abs(trajectory(times, 1)) / VLIM)),
-            peak_acceleration_ratio=float(np.max(np.abs(trajectory(times, 2)) / ALIM)),
-            peak_jerk_ratio=(
-                float(np.max(np.abs(trajectory(times, 3)) / JLIM)) if engine == "vegam_toppra3" else ""
-            ),
+            displacement_rad=joint_displacement(trajectory),
         )
+        ratios |= limit_use(trajectory, engine)
+        ratios["path_deviation_rad"] = path_deviation(trajectory, PATHS[case])
         phases = np.linspace(0, 1, 1001)
         comparison = None
         if engine in ("toppra_cpp", "toppra_cpp_optimized"):
@@ -187,6 +249,8 @@ def measure(workers, args):
     rng = random.Random(891)
     rows, checks = [], []
     for output in args.outputs:
+        if output != SECOND_ORDER_OUTPUT:
+            continue
         for case in CASES:
             comparisons = {}
             for engine in SECOND_ORDER_ENGINES:
@@ -209,21 +273,24 @@ def measure(workers, args):
                         rows.append(dict(repetition=rep, **row))
         print(f"Validated and measured {output}", flush=True)
 
-    for case in CASES:
-        _, ratios = call("vegam_toppra3", case, "quintic", True)
-        checks.append(dict(case=case, output="quintic", engine="vegam_toppra3", **ratios))
-        for rep in range(-args.warmups, args.reps):
-            row = call("vegam_toppra3", case, "quintic")
-            if rep >= 0:
-                rows.append(dict(repetition=rep, **row))
-    print("Validated and measured quintic (TOPPRA3)", flush=True)
+    for output in filter(THIRD_ORDER_ENGINES.get, args.outputs):
+        engine = THIRD_ORDER_ENGINES[output]
+        for case in CASES:
+            _, ratios = call(engine, case, output, True)
+            checks.append(dict(case=case, output=output, engine=engine, **ratios))
+            for rep in range(-args.warmups, args.reps):
+                row = call(engine, case, output)
+                if rep >= 0:
+                    rows.append(dict(repetition=rep, **row))
+        print(f"Validated and measured {output} ({engine})", flush=True)
     return rows, checks
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--outputs", nargs="+", choices=list(OUTPUTS), default=list(OUTPUTS))
-    parser.add_argument("--reps", type=int, default=20)
+    outputs = [SECOND_ORDER_OUTPUT, *THIRD_ORDER_ENGINES]
+    parser.add_argument("--outputs", nargs="+", choices=outputs, default=outputs)
+    parser.add_argument("--reps", type=int, default=100)
     parser.add_argument("--warmups", type=int, default=3)
     parser.add_argument("--stock", type=Path, default=Path("build/stock"))
     parser.add_argument("--optimized", type=Path, default=Path("build/optimized"))

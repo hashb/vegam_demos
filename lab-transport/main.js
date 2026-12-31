@@ -1,3 +1,4 @@
+import { createPlannerSwitch } from '../shared/planner-switch.js';
 import { DOF } from '../bin-picking/kinematics.js';
 import { bindTrack, createChart, cssVar, drawOverlays, sampleIndexAt } from '../shared/plots.js';
 import { DEFAULT_FRICTION, FRICTION_RANGE, SAMPLE_DT } from './planner-core.js';
@@ -22,7 +23,7 @@ $('friction-value').value = Number(friction.value).toFixed(2);
 let scene = null, profiles = null, mode = 'protected';
 let time = 0, hold = 0, playback = 1;
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-let id = 0, debounce, busy = false, requestedFriction, lastRender = -1, lastPathKey = null;
+let id = 0, debounce, busy = false, requestedFriction, requestedPlanner, lastRender = -1, lastPathKey = null;
 let activeCarry = null, activeWave = null, activeSpill = null, activeSpillEvents = [];
 
 const cycleTime = (p) => p.carry.duration + RELEASE_TIME + p.empty.duration;
@@ -219,13 +220,21 @@ for (const btn of document.querySelectorAll('#modes button')) {
   btn.addEventListener('click', () => selectMode(btn.dataset.mode));
 }
 
+const plannerSwitch = createPlannerSwitch({
+  modes: ['jointOnly'],
+  note: 'zuegig plans the joint-limited moves. It cannot limit the tray friction or the tool jerk, so TOPPRA3 still plans that column.',
+  onChange: requestPlan,
+});
+plannerSwitch.sync();
+
 function requestPlan() {
   if (busy) return;
   requestedFriction = Number(friction.value);
+  requestedPlanner = plannerSwitch.planner;
   busy = true;
-  $('note').textContent = profiles ? 'Replanning with updated tray friction…' : '';
+  $('note').textContent = profiles ? 'Replanning…' : '';
   if (!profiles) $('status').textContent = 'Planning the transfer…';
-  worker.postMessage({ id: ++id, friction: requestedFriction });
+  worker.postMessage({ id: ++id, friction: requestedFriction, planner: requestedPlanner });
 }
 
 friction.addEventListener('input', () => {
@@ -245,7 +254,7 @@ $('settings').addEventListener('reset', () => {
 worker.onmessage = ({ data }) => {
   if (data.id !== id) return;
   busy = false;
-  if (Number(friction.value) !== requestedFriction) { requestPlan(); return; }
+  if (Number(friction.value) !== requestedFriction || plannerSwitch.planner !== requestedPlanner) { requestPlan(); return; }
   if (data.error) { $('insight').textContent = data.error; return; }
   const first = !profiles;
   profiles = data.profiles;

@@ -1,3 +1,4 @@
+import { createPlannerSwitch } from '../shared/planner-switch.js';
 import { bindTrack, createChart, cssVar, drawOverlays, sampleIndexAt } from '../shared/plots.js';
 import { DEFAULT_SETTINGS, JERK_LIMIT, RANGES, SAMPLE_DT } from './cell.js';
 import { COLORS, paintPixels } from './coating.js';
@@ -211,6 +212,14 @@ function selectProfile(next) {
 for (const btn of document.querySelectorAll('#modes button')) {
   btn.addEventListener('click', () => selectProfile(btn.dataset.mode));
 }
+
+const plannerSwitch = createPlannerSwitch({
+  modes: ['joint'],
+  note: 'zuegig plans Joints only. It cannot limit the tool speed, so TOPPRA3 still plans that column.',
+  onChange: () => { settings.planner = plannerSwitch.planner; requestPlan(); },
+});
+settings.planner = plannerSwitch.planner;
+plannerSwitch.sync();
 
 function requestPlan() {
   if (pending) return;

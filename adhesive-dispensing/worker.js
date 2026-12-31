@@ -2,9 +2,9 @@ import createVegam from '../wasm/vegam/vegam.js';
 import { pattern, plan } from './planner.js';
 
 const ready = createVegam();
-onmessage = async ({ data: { part, name, sketch, target } }) => {
+onmessage = async ({ data: { part, name, sketch, target, planner } }) => {
   try {
-    const result = plan(await ready, pattern(part, name, sketch), target);
+    const result = plan(await ready, pattern(part, name, sketch), target, planner);
     postMessage(result);
   } catch (error) {
     postMessage({ error: error.message || 'Could not load the motion planner.' });

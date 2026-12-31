@@ -1,6 +1,7 @@
 import { DEFAULT_LIMITS, HOME } from '../bin-picking/cell.js';
 import { DOF, TCP_OFFSET, UR5_CHAIN as KINEMATICS, buildVegamChain, ik } from '../bin-picking/kinematics.js';
 import { UR5_CHAIN } from '../ext/robots/ur5.js';
+import { planWaypoints } from '../shared/zuegig.js';
 import { simulateLiquid } from './liquid.js';
 import { STATIONS } from './cell.js';
 
@@ -54,7 +55,7 @@ export function createPlanner(vegam) {
     throw new Error('The vegam WebAssembly module needs the tray-friction extension');
   }
 
-  function planMove(waypoints, friction, protectedMotion, carrying) {
+  function planMove(waypoints, friction, protectedMotion, carrying, planner = 'toppra3') {
     const path = vegam.Path.blendedWaypoints(waypoints.flat(), DOF, BLEND);
     const limits = new vegam.Constraints();
     let result;
@@ -68,7 +69,9 @@ export function createPlanner(vegam) {
         limits.toolJerkNorm(chain, TOOL_JERK_LIMIT, scale);
         limits.trayFriction(tray, friction, scale);
       }
-      result = vegam.plan(path, limits, { cycleTime: SAMPLE_DT });
+      result = planner === 'zuegig'
+        ? planWaypoints(vegam, waypoints.flat(), DOF, limits, { positions: path.waypointPositions(), cycleTime: SAMPLE_DT })
+        : vegam.plan(path, limits, { cycleTime: SAMPLE_DT });
       if (!result.ok) throw new Error(`${result.status}: ${result.message}`);
       const { t, q, qd, qdd, qddd } = result.trajectory.sample(SAMPLE_DT);
       const force = tray.toolSpecificForce(q, qd, qdd);
@@ -93,13 +96,16 @@ export function createPlanner(vegam) {
     }
   }
 
-  function planTransport(friction = DEFAULT_FRICTION) {
+  function planTransport(friction = DEFAULT_FRICTION, planner = 'toppra3') {
     if (!Number.isFinite(friction) || friction < FRICTION_RANGE[0] || friction > FRICTION_RANGE[1]) {
       throw new Error('Friction coefficient is outside the lab demo range');
     }
     return {
-      friction,
-      jointOnly: { carry: planMove(paths.carry, friction, false, true), empty: planMove(paths.empty, friction, false, false) },
+      friction, planner,
+      jointOnly: {
+        carry: planMove(paths.carry, friction, false, true, planner),
+        empty: planMove(paths.empty, friction, false, false, planner),
+      },
       protected: { carry: planMove(paths.carry, friction, true, true), empty: planMove(paths.empty, friction, true, false) },
     };
   }

@@ -1,3 +1,4 @@
+import { createPlannerSwitch } from '../shared/planner-switch.js';
 import glass from '../assets/workpieces/glass.js';
 import { parts, onGlass } from './parts.js';
 import { interpolate, jointsAt } from './planner.js';
@@ -34,8 +35,8 @@ target.onchange = () => request(name,sketch);
 updateTarget();
 
 function request(pattern, points, workpiece = part) {
-  pending = { part:workpiece, name:pattern, sketch:points, target:(part === workpiece ? target.value : speeds[workpiece])/1000 };
-  for (const el of all('[data-part], #custom, #pattern, #target, #editor button')) el.disabled = true;
+  pending = { part:workpiece, name:pattern, sketch:points, target:(part === workpiece ? target.value : speeds[workpiece])/1000, planner:plannerSwitch.planner };
+  for (const el of all('[data-part], #custom, #pattern, #target, #editor button, .planner-switch button')) el.disabled = true;
   byId('error').hidden = true;
   byId('feedback').textContent = 'Planning…';
   worker.postMessage(pending);
@@ -53,7 +54,7 @@ worker.onerror = () => failure('Could not start the planner. Reload the demo and
 worker.onmessage = ({ data }) => {
   const request = pending;
   pending = null;
-  for (const el of all('[data-part], #custom, #pattern, #target, #editor button')) el.disabled = false;
+  for (const el of all('[data-part], #custom, #pattern, #target, #editor button, .planner-switch button')) el.disabled = false;
   if (data.error) {
     if (editor.open) redraw();
     if (result) target.value = result.target*1000;
@@ -128,6 +129,17 @@ byId('limits').onclick = () => {
     'vegam limits nozzle speed, acceleration and jerk to keep the bead even through turns.';
   if (result) selectRun(fraction);
 };
+const plannerSwitch = createPlannerSwitch({
+  before: 'aside section:nth-of-type(2)',
+  note: 'zuegig plans the joint-limited run. It has no tool-space constraints, so TOPPRA3 still plans that run for comparison.',
+  onChange: () => { showPlanner(); request(name,sketch); },
+});
+function showPlanner() {
+  const zuegig = plannerSwitch.planner === 'zuegig';
+  if (zuegig && mode === 'tool') byId('limits').click();
+  byId('limits').disabled = zuegig;
+}
+showPlanner();
 for (const button of all('[data-view]')) button.onclick = () => {
   scene?.setView(button.dataset.view);
   byId('viewport').dataset.view = button.dataset.view;
@@ -296,7 +308,7 @@ function animate(now) {
   }
 }
 
-for (const el of all('[data-part], #custom, #pattern, #target, [data-view]')) el.disabled = true;
+for (const el of all('[data-part], #custom, #pattern, #target, .planner-switch button, [data-view]')) el.disabled = true;
 try {
   const { createScene } = await import('./scene.js');
   scene = await createScene(byId('scene'));

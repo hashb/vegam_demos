@@ -1,5 +1,6 @@
 import { DEFAULT_LIMITS, HOME } from '../bin-picking/cell.js';
 import { DOF, TCP_OFFSET, buildVegamChain, ik } from '../bin-picking/kinematics.js';
+import { planWaypoints } from '../shared/zuegig.js';
 import { BEAKER, SOURCE, DESTINATION, TIP_OFFSET } from './pipette-cell.js';
 
 export const PIPETTE_SAMPLE_DT = 0.004;
@@ -54,7 +55,7 @@ export function createPipettePlanner(vegam) {
   tip.addFixed([0, 0, TIP_OFFSET - TCP_OFFSET], [0, 0, 0]);
   const out = poses.flat(), back = poses.slice().reverse().flat();
 
-  function planMove(flat, cap, loaded) {
+  function planMove(flat, cap, loaded, planner = 'toppra3') {
     const path = vegam.Path.blendedWaypoints(flat, DOF, 0.05);
     const limits = new vegam.Constraints();
     let result;
@@ -63,7 +64,9 @@ export function createPipettePlanner(vegam) {
       limits.jointAcceleration(DEFAULT_LIMITS.acceleration);
       limits.jointJerk(DEFAULT_LIMITS.jerk);
       if (cap !== undefined) limits.toolJerkNorm(tip, cap);
-      result = vegam.plan(path, limits, { cycleTime: PIPETTE_SAMPLE_DT });
+      result = planner === 'zuegig'
+        ? planWaypoints(vegam, flat, DOF, limits, { positions: path.waypointPositions(), cycleTime: PIPETTE_SAMPLE_DT })
+        : vegam.plan(path, limits, { cycleTime: PIPETTE_SAMPLE_DT });
       if (!result.ok) throw new Error(`${result.status}: ${result.message}`);
       const { t, s, q, qd, qdd, qddd } = result.trajectory.sample(PIPETTE_SAMPLE_DT);
       const tool = tip.toolStates(q, qd, qdd, qddd);
@@ -78,15 +81,17 @@ export function createPipettePlanner(vegam) {
     }
   }
 
-  let baseline, returnMove;
+  const jointOnly = {};  // the loaded and return moves, by planner
   return {
-    planPipette(cap = DEFAULT_TIP_JERK) {
+    planPipette(cap = DEFAULT_TIP_JERK, planner = 'toppra3') {
       if (!Number.isFinite(cap) || cap < TIP_JERK_RANGE[0] || cap > TIP_JERK_RANGE[1]) {
         throw new Error('Tip jerk cap is outside the demo range');
       }
-      baseline ??= planMove(out, undefined, true);
-      returnMove ??= planMove(back, undefined, false);
-      return { cap, baseline, protected: planMove(out, cap, true), returnMove };
+      jointOnly[planner] ??= {
+        baseline: planMove(out, undefined, true, planner),
+        returnMove: planMove(back, undefined, false, planner),
+      };
+      return { cap, planner, ...jointOnly[planner], protected: planMove(out, cap, true) };
     },
     delete() { tip.delete(); },
   };

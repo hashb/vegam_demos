@@ -1,6 +1,7 @@
 // Palletizing demo: a worker plans each case in three ways (torque and grip
 // limits, fixed limits, untuned), the main thread plays the active one, and
 // a second worker tunes the fixed limits and fills the pallet statistics.
+import { createPlannerSwitch } from '../shared/planner-switch.js';
 import * as THREE from 'three';
 import { createScene } from './scene.js';
 import { createPlots } from './plots.js';
@@ -20,9 +21,15 @@ const pct = (x) => Math.round(100 * x) + '%';
 // ---------------------------------------------------------------------------
 // Settings.
 
+const plannerSwitch = createPlannerSwitch({
+  modes: ['fixed', 'max'],
+  note: 'zuegig plans Fixed and Untuned, and tunes the fixed limits again. It cannot limit the torque or the grip, so TOPPRA3 still plans that column.',
+});
+
 function readSettings() {
   return {
     ...DEFAULT_SETTINGS,
+    planner: plannerSwitch.planner,
     mass: Number($('mass').value),
     mixed: $('mixed').checked,   // each case a random whole-kg mass
     pattern: $('pattern').value,
@@ -32,7 +39,7 @@ function readSettings() {
   };
 }
 // Settings that change the fixed limits (all but the case mass).
-const tuneKey = (s) => JSON.stringify([s.pattern, s.layers, s.pull, s.shear]);
+const tuneKey = (s) => JSON.stringify([s.pattern, s.layers, s.pull, s.shear, s.planner]);
 const planKey = (s) => JSON.stringify([tuneKey(s), s.mixed || s.mass]);
 
 function bindPanel(onChange) {
@@ -50,6 +57,7 @@ function bindPanel(onChange) {
   $('settings').onreset = () => queueMicrotask(changed);
   $('mass').min = MASS_RANGE[0];
   $('mass').max = MASS_RANGE[1];
+  plannerSwitch.onChange = onChange;
   changed();
   clearTimeout(timer);
 }
@@ -204,6 +212,7 @@ async function main() {
       insight();
     };
   }
+  plannerSwitch.sync();
   $('show-path').addEventListener('change', (e) => view.showPath(e.target.checked));
   $('orbit').onclick = () => view.setCamera('orbit');
   $('overhead').onclick = () => view.setCamera('overhead');

@@ -2,6 +2,7 @@ import { measureFilm } from './coating.js';
 import { DEFAULT_LIMITS } from '../bin-picking/cell.js';
 import { DOF, TCP_OFFSET, UR5_CHAIN, buildVegamChain, ik, tcpPose } from '../bin-picking/kinematics.js';
 import { UR5_CHAIN as DYNAMIC_CHAIN } from '../ext/robots/ur5.js';
+import { onWaypoints, planWaypoints } from '../shared/zuegig.js';
 import { DOOR, doorDepth, STANDOFF, DEFAULT_SETTINGS, RANGES, JERK_LIMIT, SAMPLE_DT } from './cell.js';
 
 const EDGE = DOOR.width / 2;
@@ -81,12 +82,24 @@ function crossing(path, s, direction, edge) {
   return (lo + hi) / 2;
 }
 
+// The same for zuegig, whose motion is not on the path: search the time itself.
+function crossingTime(trajectory, s, direction, edge) {
+  let lo = trajectory.timeAtPathPosition(s - 0.03), hi = trajectory.timeAtPathPosition(s + 0.03);
+  for (let i = 0; i < 30; ++i) {
+    const mid = (lo + hi) / 2;
+    if (direction * tcpPose(trajectory.evalAt([mid]).q)[7] < edge) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
 export function createSprayPlanner(vegam) {
   const chain = buildVegamChain(vegam);
   const model = vegam.RobotModel.fromChain([UR5_CHAIN[0], ...DYNAMIC_CHAIN, { xyz: [0, 0, TCP_OFFSET] }]);
 
   function solve(path, program, settings, controlled) {
-    const { S, passes } = program;
+    const { S, Q, passes } = program;
+    const zuegig = !controlled && settings.planner === 'zuegig';
     const speed = settings.speed / 1000;
     const cap = controlled ? speed : jointScale(program, speed);
     const limits = new vegam.Constraints();
@@ -102,7 +115,7 @@ export function createSprayPlanner(vegam) {
         limits.toolFrameVelocity(model, 1, { axes: [0] }, schedule);
         limits.toolJerkNorm(chain, JERK_LIMIT);
       } else {
-        limits.jointVelocity(DEFAULT_LIMITS.velocity, schedule);
+        limits.jointVelocity(DEFAULT_LIMITS.velocity, zuegig ? onWaypoints(schedule, S) : schedule);
       }
       limits.jointAcceleration(DEFAULT_LIMITS.acceleration);
       limits.jointJerk(DEFAULT_LIMITS.jerk);
@@ -110,14 +123,15 @@ export function createSprayPlanner(vegam) {
       for (let i = 1; i < S.length; ++i) {
         gridpoints.push((S[i] + S[i - 1]) / 2, S[i]);
       }
-      result = vegam.plan(path, limits, {
-        algorithm: 'toppra3', gridpoints, cycleTime: SAMPLE_DT,
-      });
+      result = zuegig
+        ? planWaypoints(vegam, Q.flat(), DOF, limits, { positions: S, cycleTime: SAMPLE_DT })
+        : vegam.plan(path, limits, { algorithm: 'toppra3', gridpoints, cycleTime: SAMPLE_DT });
       if (!result.ok) throw new Error(result.status + ' ' + result.message);
       const { trajectory, duration } = result;
       const times = passes.map(({ first, last, direction }) =>
-        [crossing(path, S[first], direction, -EDGE), crossing(path, S[last], direction, EDGE)]
-          .map(s => trajectory.timeAtPathPosition(s)));
+        [[S[first], -EDGE], [S[last], EDGE]].map(([s, edge]) => (zuegig
+          ? crossingTime(trajectory, s, direction, edge)
+          : trajectory.timeAtPathPosition(crossing(path, s, direction, edge)))));
       const { q, qd, qdd, qddd, t, s } = trajectory.sample(SAMPLE_DT);
       const tool = chain.toolStates(q, qd, qdd, qddd);
       const xyz = new Float64Array(3 * t.length);

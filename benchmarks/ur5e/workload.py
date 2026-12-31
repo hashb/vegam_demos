@@ -14,6 +14,7 @@ VELOCITY = np.pi  # rad/s
 ACCELERATION = 15.0  # rad/s²
 JERK = 200.0  # rad/s³
 CYCLE = 0.002  # seconds
+FILTER = 0.001  # rad, for the waypoints given to every engine
 
 
 def vertical(pose, dz):
@@ -40,6 +41,35 @@ def waypoints(case):
     depart = vertical(end, 0.15 * 4 * last)
     transfer = (2 * (first - last))[:, None]
     return approach + transfer * (depart[0] - approach[-1]) + (depart - depart[0])
+
+
+def filter_waypoints(way, threshold):
+    """Indices of the waypoints to keep: the others are near the line between their neighbors.
+
+    The rule of Ruckig's filter_intermediate_positions(): a waypoint can go if one point on
+    the straight line between the kept waypoints is within `threshold` of it in every joint.
+    """
+    rows = way.tolist()
+
+    def near(start, end):
+        for point in rows[start + 1 : end]:
+            low, high = 0.0, 1.0
+            for x, x0, x1 in zip(point, rows[start], rows[end], strict=True):
+                if x1 == x0:
+                    if abs(x - x0) > threshold:
+                        return False
+                    continue
+                center, reach = (x - x0) / (x1 - x0), threshold / abs(x1 - x0)
+                low, high = max(low, center - reach), min(high, center + reach)
+                if low > high:
+                    return False
+        return True
+
+    kept = [0]
+    for end in range(2, len(rows)):
+        if not near(kept[-1], end):
+            kept.append(end - 1)
+    return [*kept, len(rows) - 1]
 
 
 def sample_times(duration):

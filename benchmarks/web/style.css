@@ -1,10 +1,10 @@
 :root {
-  --blue:#226ce1; --purple:#8852db; --orange:#de6324; --teal:#008b82;
+  --blue:#226ce1; --purple:#8852db; --orange:#de6324; --teal:#008b82; --pink:#c02f78;
   --green:#137755; --floor:#e2eaf4; --sky:#f5f9ff;
   --pre:#9ec6ff; --solve:#3376d9; --construct:#a374e8; --post:#24bca2;
 }
 :root[data-theme=dark] {
-  --blue:#69a8ff; --purple:#ba97ff; --orange:#ff9054; --teal:#46cbb8;
+  --blue:#69a8ff; --purple:#ba97ff; --orange:#ff9054; --teal:#46cbb8; --pink:#ff86bb;
   --green:#59d9a9; --floor:#243140; --sky:#1a2331;
 }
 * { box-sizing:border-box }
@@ -105,12 +105,26 @@ input[type=range]::-moz-range-progress, input[type=range]::-moz-range-thumb { ba
 .pair { grid-template-columns:1fr 1fr }
 .pair > div + div { border-left:1px solid var(--line) }
 .pair .note,.phases { margin:8px 0 24px }
+/* Engine speed: one bordered group per order, with its name on the left. */
+.second { --order:var(--blue) }
+.third { --order:var(--pink) }
+.orders { padding:20px }
+.column-head { padding:4px 0 14px }
+.column-head .note,.phases { margin:8px 0 0 }
+.order { padding:14px 16px 18px; border:1.5px solid var(--order); background:color-mix(in srgb, var(--order) 6%, var(--surface)) }
+.order .bar { --color:var(--order) }
+.order .bar:first-of-type { margin-top:0 }
+.order .track { background:color-mix(in srgb, var(--order) 14%, var(--surface)) }
+.order h4 { margin:-14px -16px 14px; padding:6px 16px }
+.order h4,.rail { background:var(--order); color:var(--on-brand); font-size:12px; font-weight:400 }
+.order h4 b,.rail b { margin-right:5px; font-size:14px }
+.rail { display:none }
+.parts.over { color:var(--orange); font-weight:600 }
 .phases { column-gap:14px }
 .bar { margin-top:20px; font-size:14px }
 .bar a, #engines a, #inspection a { text-decoration:underline; text-underline-offset:3px }
 .track { display:flex; margin-top:7px; background:var(--soft); border-radius:4px; height:14px; overflow:hidden }
 .track i { background:var(--color); min-width:1px }
-#bars .bar:first-child strong { color:var(--vegam) }
 .parts { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:4px; color:var(--muted); font-size:12px }
 .parts span::before { content:""; display:inline-block; margin-right:4px; width:7px; height:7px; background:var(--color); border-radius:2px }
 #scatter circle { cursor:pointer; outline:none }
@@ -145,6 +159,29 @@ footer .copyright { color:var(--muted) }
 #solver { field-sizing:content }
 .live-panel:has(option[value=waypoint]:checked) .trace:last-child svg { height:130px }
 .live-panel:has(#play:disabled) .signals { opacity:.45; pointer-events:none }
+@media(min-width:1181px) {
+  .orders { display:grid; grid-template-columns:34px repeat(3,minmax(0,1fr)); row-gap:16px }
+  .column,#bars,#stacks,#motions { display:contents }
+  .column-head { grid-row:1; padding:4px 16px 0 }
+  .column:nth-child(3) > * { grid-column:2 }
+  .column:nth-child(4) > * { grid-column:3 }
+  .column:nth-child(5) > * { grid-column:4 }
+  .rail,.order { grid-row:2 }
+  .rail.third,.order.third { grid-row:3 }
+  .rail { display:grid; place-items:center; grid-column:1; border-radius:10px 0 0 10px }
+  .rail span { writing-mode:vertical-rl; transform:rotate(180deg); white-space:nowrap }
+  .rail b { margin:0 0 5px }
+  .order { border-left-width:0; padding-inline:15px }
+  .order h4 { display:none }
+  #stacks .order,#motions .order { box-shadow:inset 1px 0 color-mix(in srgb, var(--order) 25%, var(--surface)) }
+  #bars .order,#stacks .order { border-right-width:0 }
+  #motions .order { border-radius:0 10px 10px 0 }
+}
+@media(max-width:1180px) {
+  .column + .column { margin-top:28px }
+  .order { border-radius:10px; overflow:hidden }
+  .order + .order { margin-top:14px }
+}
 @media(max-width:1100px) {
   .toolbar { flex-wrap:wrap }
   .grid-picker { order:1; flex-basis:100% }
@@ -206,6 +243,7 @@ footer .copyright { color:var(--muted) }
   .parts { margin-top:3px; column-gap:8px }
   #stacks .parts span { white-space:nowrap }
   #stacks .row { display:block }
+  #stacks .row strong { margin-left:8px }
   .phases { gap:8px }
   .badge,#reset { top:12px }
   .badge { left:12px }

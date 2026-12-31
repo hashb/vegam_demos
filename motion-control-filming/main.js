@@ -1,3 +1,4 @@
+import { createPlannerSwitch } from '../shared/planner-switch.js';
 import { bindTrack, createChart, cssVar, drawOverlays, sampleIndexAt } from '../shared/plots.js';
 import { CAMERA_JERK_LIMIT, DEFAULT_CUE, EXPOSURE, PIXEL_LIMIT, SAMPLE_DT } from './cell.js';
 import { createScene } from './scene.js';
@@ -177,9 +178,16 @@ for (const btn of document.querySelectorAll('#modes button')) {
   btn.addEventListener('click', () => selectMode(btn.dataset.mode, true));
 }
 
+const plannerSwitch = createPlannerSwitch({
+  modes: ['joint'],
+  note: 'zuegig plans Joints only. It cannot limit the blur or the camera jerk, so TOPPRA3 still plans the other columns.',
+  onChange: requestTake,
+});
+plannerSwitch.sync();
+
 function requestTake() {
   $('insight').textContent = 'Planning the camera move…';
-  worker.postMessage({ id: ++requestId, cue: Number(cueInput.value) });
+  worker.postMessage({ id: ++requestId, cue: Number(cueInput.value), planner: plannerSwitch.planner });
 }
 
 worker.onmessage = ({ data }) => {

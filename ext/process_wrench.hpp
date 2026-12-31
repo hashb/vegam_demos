@@ -59,13 +59,27 @@ class ProcessTorque : public vegam::constraint::JointTorque {
  protected:
   void computeParamsImpl(const vegam::GeometricPath& path, const vegam::Vector& gridpoints,
                          vegam::Vectors& a, vegam::Vectors& b, vegam::Vectors& c,
-                         vegam::Matrices& F, vegam::Vectors& g, vegam::Bounds& ubound,
-                         vegam::Bounds& xbound) const override {
-    JointTorque::computeParamsImpl(path, gridpoints, a, b, c, F, g, ubound, xbound);
-    const auto qs = path.eval(gridpoints, 0);
-    for (Eigen::Index i = 0; i < gridpoints.size(); ++i) {
-      const double w = scaleAt(gridpoints[i]);
-      if (w != 0) c[i] += w * m_model.wrenchTorque(qs[i], m_force, m_moment);
+                         vegam::Matrices& F, vegam::Vectors& g, vegam::Bounds&,
+                         vegam::Bounds&) const override {
+    // The rows of JointTorque, written out. vegam v0.0.7's own version takes a
+    // constraint that is position dependent to have varying limits, and writes
+    // one F and g per gridpoint. The limits here are constant, so there is one.
+    const Eigen::Index n = dof();
+    if (path.dof() != n) throw std::invalid_argument("ProcessTorque: the path and model have different dof");
+    F[0].setZero();
+    F[0].topRows(n).setIdentity();
+    F[0].bottomRows(n) = -MatrixX::Identity(n, n);
+    g[0] << m_upper, -m_lower;
+    const auto q = path.eval(gridpoints, 0), qs = path.eval(gridpoints, 1), qss = path.eval(gridpoints, 2);
+    const VectorX zero = VectorX::Zero(n);
+    for (std::size_t i = 0; i < q.size(); ++i) {
+      m_model.inverseDynamics(q[i], zero, zero, c[i]);
+      m_model.inverseDynamics(q[i], zero, qs[i], a[i]);
+      m_model.inverseDynamics(q[i], qs[i], qss[i], b[i]);
+      a[i] -= c[i];
+      b[i] -= c[i];
+      const double w = scaleAt(gridpoints[static_cast<Eigen::Index>(i)]);
+      if (w != 0) c[i] += w * m_model.wrenchTorque(q[i], m_force, m_moment);
     }
   }
 

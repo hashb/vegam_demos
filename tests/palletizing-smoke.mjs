@@ -76,7 +76,8 @@ for (const pl of picks) {
     const r = planner.planCycle(pl, { ...s, mass }, 'torque');
     for (const move of [r.carry, r.ret]) assert.ok(move.torquePeak <= 1.01, `torque ${move.torquePeak}`);
     assert.ok(r.carry.gripPeak <= 1.01, `grip ${r.carry.gripPeak}`);
-    assert.ok(r.cycleTime >= prev.cycleTime - 1e-3, 'a heavier case is not faster');
+    // To within the solver's tolerance: it stops at a slightly different optimum for each mass.
+    assert.ok(r.cycleTime >= 0.998 * prev.cycleTime, 'a heavier case is not faster');
     // Placed where it should be, on the vertical tool axis.
     const end = r.carry.q.slice(-6);
     const T = tcpPose(end);

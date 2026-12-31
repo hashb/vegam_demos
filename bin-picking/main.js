@@ -1,5 +1,6 @@
 // Bin-picking demo: physics picks the next item, the worker plans the cycle
 // (VAMP + vegam), the main thread plays it back and plots it.
+import { createPlannerSwitch } from '../shared/planner-switch.js';
 import * as THREE from 'three';
 import { createScene, toMatrix4 } from './scene.js';
 import { createPhysics } from './physics.js';
@@ -20,6 +21,11 @@ const status = (msg, error = false) => {
 // ---------------------------------------------------------------------------
 // Settings from the panel.
 
+const plannerSwitch = createPlannerSwitch({
+  modes: ['vegam', 'toppra'],
+  note: 'zuegig plans the vegam column through the same waypoints, with the joint limits only. The tool limits below apply to TOPPRA.',
+});
+
 function readSettings() {
   const s = structuredClone(DEFAULT_SETTINGS);
   for (const k of ['topDown', 'blend', 'flyBy', 'jointVelocity', 'jointAcceleration', 'jointJerk']) s[k] = $(k).checked;
@@ -28,6 +34,7 @@ function readSettings() {
   for (const k of ['carryTcpSpeed', 'carryTcpAcceleration', 'carryTcpJerk', 'linearSpeed', 'releaseSpeed']) {
     s[k] = { on: $(`${k}-on`).checked, limit: Math.max(Number($(k).min), Number($(k).value)) };
   }
+  s.planner = plannerSwitch.planner;
   return s;
 }
 
@@ -50,6 +57,7 @@ function bindPanel(onChange) {
   for (const el of document.querySelectorAll('#panel input, #panel select')) el.addEventListener('input', changed);
   $('settings').onsubmit = e => e.preventDefault();
   $('settings').onreset = () => queueMicrotask(changed);
+  plannerSwitch.onChange = onChange;
   changed();
   clearTimeout(timer);
 }
@@ -146,7 +154,9 @@ function compare(profiles, target) {
     (carrying ? 'while carrying' : 'on approach') + ' and takes ' +
     Math.abs(cost).toFixed(2) + ' s ' + (cost >= 0 ? 'longer' : 'less') + '.';
   const st = v.geom.stats;
-  document.querySelector('#modes [data-mode=vegam] small').textContent =
+  const zuegig = v.settings.planner === 'zuegig';
+  document.querySelector('.compare thead th').textContent = zuegig ? 'Same waypoints' : 'Same path';
+  document.querySelector('#modes [data-mode=vegam] small').textContent = zuegig ? 'zuegig, joint limits' :
     v.settings.jointJerk || (carrying && v.settings.carryTcpJerk.on) ? 'Jerk-limited' : 'Jerk limits off';
   document.querySelector('#modes [data-mode=toppra] small').textContent =
     b.settings.jointAcceleration || (carrying && b.settings.carryTcpAcceleration.on) ? 'Acceleration-limited' : 'Second-order';

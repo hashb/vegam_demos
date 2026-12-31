@@ -95,8 +95,8 @@ main { display: grid; height: calc(100dvh - 58px);
 
 /* Planner and controls */
 #panel { grid-area: panel; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
-.compare, #settings { padding: 20px 23px; }
-.compare { border-bottom: 1px solid var(--line); }
+.compare, .planner-switch, #settings { padding: 20px 23px; }
+.compare, .planner-switch { border-bottom: 1px solid var(--line); }
 #modes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 14px 0 16px; }
 #modes button { gap: 0 6px; padding: 9px 2px; font-size: 13px; flex-wrap: wrap; font-weight: 600; border-radius: 6px; }
 #modes button:hover { border-color: var(--muted); }
@@ -199,7 +199,7 @@ dialog::backdrop { background: #10182166; }
 #readout { display: flex; gap: 16px; flex-wrap: wrap; min-height: 24px; font-weight: 500; margin-top: 10px; }
 .dialog-foot { border-top: 1px solid var(--line); padding-top: 12px; }
 @media (max-height: 980px) and (min-width: 951px) {
-  .compare, #settings { padding: 14px 20px; }
+  .compare, .planner-switch, #settings { padding: 14px 20px; }
   #modes { margin: 10px 0 14px; }
   #insight { margin: 10px 0; }
   #settings label { min-height: 32px; }
@@ -217,6 +217,7 @@ dialog::backdrop { background: #10182166; }
 @media (max-width: 950px) {
   main { height: auto; grid-template: "view" min(56vh,600px) "transport" auto "panel" auto "plots" auto / minmax(0,1fr); }
   #panel { border: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; }
+  .planner-switch { grid-column: 1 / -1; }
   .compare { border: none; border-right: 1px solid var(--line); }
   #plot-joint { grid-template-columns: 1fr 1fr; }
   .hint { display: none; }
@@ -238,7 +239,7 @@ dialog::backdrop { background: #10182166; }
   #panel { display: contents; }
   main { display: flex; flex-direction: column; }
   #viewport { height: clamp(320px,45vh,520px); }
-  .compare, #settings { padding: 16px 18px; border: none; border-top: 1px solid var(--line); background: var(--panel); }
+  .compare, .planner-switch, #settings { padding: 16px 18px; border: none; border-top: 1px solid var(--line); background: var(--panel); }
   #settings { order: 4; }
   .plotset, #plot-joint { grid-template-columns: 1fr; }
   #legend { margin: 0; gap: 12px; }

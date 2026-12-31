@@ -98,7 +98,7 @@ to a limit at 20,001 instants of the motion.
 
 The recorded run used one core of a cloud server with an Intel Xeon at 2.1 GHz, Ubuntu 24.04,
 GCC 13.3, Eigen 3.4.0 and Release builds. Its times cannot be compared with those of the
-other benchmarks, which were recorded on an Apple M4 Max.
+other benchmarks, which were recorded on Apple silicon.
 
 ## Stepped limits option
 
