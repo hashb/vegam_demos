@@ -125,7 +125,7 @@
         <div class="toolbar">
           <label>Parameterizer<select id="output"><option value="constant" selected>Constant acceleration</option><option value="cubic">Cubic spline</option></select></label>
         </div>
-        <div class="pair">
+        <div class="pair trio">
           <div class="padded">
             <h3>Speedup</h3>
             <p class="note">Relative to baseline TOPPRA Python</p>
@@ -136,8 +136,13 @@
             <div class="legend phases" id="phases"></div>
             <div id="stacks"></div>
           </div>
+          <div class="padded">
+            <h3>Motion duration</h3>
+            <p class="note">Median of the three moves, with the limit violations of all three</p>
+            <div id="motions"></div>
+          </div>
         </div>
-        <p class="foot"><span id="phaseNote"></span> Bars show the share of time in each phase. Phase medians can sum to a different value than the median total.</p>
+        <p class="foot"><span id="phaseNote"></span> Bars show the share of time in each phase. Phase medians can sum to a different value than the median total. A violation is a stretch in which one joint stays more than 0.1% over its velocity (1st order), acceleration (2nd order) or jerk (3rd order) limit, counted over all three moves on samples every 0.1 ms. The second-order engines have no jerk limit, so their jerk is not checked.</p>
       </div>
     </section>
     <section id="tradeoff">

@@ -105,6 +105,9 @@ input[type=range]::-moz-range-progress, input[type=range]::-moz-range-thumb { ba
 .pair { grid-template-columns:1fr 1fr }
 .pair > div + div { border-left:1px solid var(--line) }
 .pair .note,.phases { margin:8px 0 24px }
+.trio { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.trio .note,.trio .phases { height:44px; align-content:flex-start }
+.parts.over { color:var(--orange); font-weight:600 }
 .phases { column-gap:14px }
 .bar { margin-top:20px; font-size:14px }
 .bar a, #engines a, #inspection a { text-decoration:underline; text-underline-offset:3px }
@@ -145,6 +148,14 @@ footer .copyright { color:var(--muted) }
 #solver { field-sizing:content }
 .live-panel:has(option[value=waypoint]:checked) .trace:last-child svg { height:130px }
 .live-panel:has(#play:disabled) .signals { opacity:.45; pointer-events:none }
+@media(min-width:1181px) {
+  .trio > .padded { padding-inline:22px }
+}
+@media(max-width:1180px) {
+  .trio { grid-template-columns:1fr }
+  .trio > div + div { border:0; border-top:1px solid var(--line) }
+  .trio .note,.trio .phases { height:auto }
+}
 @media(max-width:1100px) {
   .toolbar { flex-wrap:wrap }
   .grid-picker { order:1; flex-basis:100% }
@@ -206,6 +217,7 @@ footer .copyright { color:var(--muted) }
   .parts { margin-top:3px; column-gap:8px }
   #stacks .parts span { white-space:nowrap }
   #stacks .row { display:block }
+  #stacks .row strong { margin-left:8px }
   .phases { gap:8px }
   .badge,#reset { top:12px }
   .badge { left:12px }

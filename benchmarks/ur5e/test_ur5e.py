@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 from report import aggregate
-from run import OUTPUTS, PATHS, THIRD_ORDER_ENGINES, prepare, solve, trial
-from workload import CASES, CYCLE, sample_times
+from run import OUTPUTS, PATHS, THIRD_ORDER_ENGINES, limit_use, prepare, solve, trial
+from workload import CASES, CYCLE, VELOCITY, sample_times
 
 
 @pytest.mark.parametrize("duration", [0.0003, CYCLE, 0.01, 1.776, 1.7791])
@@ -57,3 +57,24 @@ def test_third_order_trial(output):
     assert ratios["peak_velocity_ratio"] <= 1.01
     assert ratios["peak_acceleration_ratio"] <= 1.01
     assert ratios["peak_jerk_ratio"] <= 1.01
+    for name in ("velocity", "acceleration", "jerk"):
+        assert ratios[f"{name}_violations"] == 0
+
+
+def test_violation_count():
+    class Trajectory:
+        duration = 1.0
+
+        def __call__(self, times, order):
+            # Joint 0 goes over the velocity limit twice, joint 1 once.
+            values = np.zeros((len(times), 6))
+            if order == 1:
+                values[:, 0] = 1.2 * VELOCITY * np.sin(2 * np.pi * times)
+                values[:, 1] = -1.1 * VELOCITY * (times > 0.5)
+            return values
+
+    use = limit_use(Trajectory(), "vegam")
+    assert use["velocity_violations"] == 3
+    assert use["peak_velocity_ratio"] == pytest.approx(1.2)
+    assert use["acceleration_violations"] == 0
+    assert use["jerk_violations"] == ""

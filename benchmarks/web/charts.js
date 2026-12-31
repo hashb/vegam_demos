@@ -143,6 +143,33 @@ export async function summary(url) {
     [names[i], v !== '' && Number.isFinite(Number(v)) ? Number(v) : v])));
 }
 
+// Violations of one engine over all moves, by limit order.
+const limits = ['velocity', 'acceleration', 'jerk'];
+function violations(checks, {engine, output}) {
+  const own = checks.filter(r => r.engine === engine && r.output === output);
+  const counts = limits.map(name => own.reduce((sum, r) => sum + (r[name + '_violations'] || 0), 0));
+  const found = limits.map((name, i) => counts[i] && `${counts[i]} ${name}`).filter(Boolean);
+  if (!found.length) return {text: 'No limit violations', title: ''};
+  const worst = limits.map((name, i) => {
+    if (!counts[i]) return '';
+    const over = 100 * (Math.max(...own.map(r => r['peak_' + name + '_ratio'])) - 1);
+    return `${name[0].toUpperCase() + name.slice(1)} up to ${over.toFixed(1)}% over its limit`;
+  }).filter(Boolean);
+  return {text: 'Over limit: ' + found.join(', '), title: worst.join('. ')};
+}
+
+function motions(rows, checks) {
+  const longest = Math.max(...rows.map(r => r.duration_s));
+  $('motions').innerHTML = rows.map(row => {
+    const [, color] = engines[row.engine];
+    const {text, title} = violations(checks, row);
+    return `<div class="bar" style="--color:var(--${color})">
+      <div class="row"><span>${engineLabel(engines[row.engine])}</span><strong>${row.duration_s.toFixed(3)} s</strong></div>
+      <div class="track"><i style="width:${100*row.duration_s/longest}%"></i></div>
+      <div class="parts${title ? ' over' : ''}" title="${title}">${text}</div></div>`;
+  }).join('');
+}
+
 function bars(rows) {
   const baseline = rows.find(r => r.engine === 'toppra_python').compute_ms;
   const best = Math.min(...rows.map(r => r.compute_ms));
@@ -174,12 +201,13 @@ function bars(rows) {
   }).join('');
 }
 
-export function comparison(data) {
+export function comparison(data, checks) {
   const type = $('output').value;
   const rows = Object.keys(engines)
     .map(engine => data.find(r => r.engine === engine && r.output === (ownOutput[engine] ?? type)))
     .filter(Boolean);
   bars(rows);
+  motions(rows, checks);
   const v2 = rows.find(r => r.engine === 'vegam');
   const v3 = rows.find(r => r.engine === 'vegam_toppra3');
   const zuegig = rows.find(r => r.engine === 'vegam_zuegig');

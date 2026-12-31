@@ -32,6 +32,7 @@ PATHS = {case: waypoints(case) for case in CASES}
 VLIM = np.full(6, VELOCITY)
 ALIM = np.full(6, ACCELERATION)
 JLIM = np.full(6, JERK)
+CHECK_STEP = 1e-4  # seconds, finer than the 2 ms output to find short violations
 
 
 def load_cpp(directory):
@@ -125,6 +126,25 @@ def construct(engine, output, path, solver, solved):
     return grid, getattr(api, OUTPUTS[output])(path, grid, profile)
 
 
+def limit_use(trajectory, engine):
+    """Peak use of each limit, and how often a joint goes over it.
+
+    One violation is a stretch in which one joint stays more than 0.1% over its limit.
+    The second-order engines have no jerk limit, so their jerk is left blank.
+    """
+    times = np.linspace(0, trajectory.duration, int(np.ceil(trajectory.duration / CHECK_STEP)) + 1)
+    result = {}
+    for order, (name, limit) in enumerate((("velocity", VLIM), ("acceleration", ALIM), ("jerk", JLIM)), 1):
+        if name == "jerk" and engine not in THIRD_ORDER_ENGINES.values():
+            result |= {"peak_jerk_ratio": "", "jerk_violations": ""}
+            continue
+        ratio = np.abs(trajectory(times, order)) / limit
+        over = np.pad(ratio > 1.001, ((1, 0), (0, 0)))
+        result[f"peak_{name}_ratio"] = float(ratio.max())
+        result[f"{name}_violations"] = int(np.sum(over[1:] & ~over[:-1]))
+    return result
+
+
 def trial(engine, case, output, check=False):
     way = PATHS[case]
     t0 = perf_counter_ns()
@@ -173,17 +193,7 @@ def trial(engine, case, output, check=False):
             np.testing.assert_allclose(speeds[[0, -1]], 0, atol=1e-8)
             if not np.isfinite(speeds).all() or not np.all(speeds[1:-1] > 0):
                 raise ValueError(f"Unexpected interior stop for {engine}")
-        ratios = dict(
-            grid_points=len(grid),
-            duration_s=duration,
-            peak_velocity_ratio=float(np.max(np.abs(trajectory(times, 1)) / VLIM)),
-            peak_acceleration_ratio=float(np.max(np.abs(trajectory(times, 2)) / ALIM)),
-            peak_jerk_ratio=(
-                float(np.max(np.abs(trajectory(times, 3)) / JLIM))
-                if engine in THIRD_ORDER_ENGINES.values()
-                else ""
-            ),
-        )
+        ratios = dict(grid_points=len(grid), duration_s=duration, **limit_use(trajectory, engine))
         phases = np.linspace(0, 1, 1001)
         comparison = None
         if engine in ("toppra_cpp", "toppra_cpp_optimized"):

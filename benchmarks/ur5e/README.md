@@ -17,27 +17,27 @@ passes through the same 41 waypoints, but chooses the motion between them. It to
 Each row summarizes 300 trials (100 repeats × 3 moves). Compute times are in
 milliseconds.
 
-| Library | Median grid `n` | Preprocessing (ms) | Solving (ms) | Construction (ms) | Sampling (ms) | Total (ms) | Duration (s) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| vegam (TOPPRA) | 182 | 0.046 | 0.110 | 0.003 | 0.017 | **0.176** | 1.243 |
-| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 178 | 0.070 | 0.152 | 0.004 | 0.042 | 0.270 | 1.236 |
-| TOPPRA C++ | 178 | 0.187 | 0.171 | 0.004 | 0.061 | 0.423 | 1.236 |
-| TOPPRA Python | 159 | 1.586 | 1.393 | 0.094 | 0.514 | 3.645 | 1.236 |
-| vegam (TOPPRA3, quintic) | 75 | 0.033 | 0.568 | 0.002 | 0.016 | **0.621** | 1.572 |
-| vegam (zuegig) | 41 waypoints | 0.027 | 3.016 | 0.001 | 0.016 | **3.060** | 1.340 |
+| Library | Median grid `n` | Preprocessing (ms) | Solving (ms) | Construction (ms) | Sampling (ms) | Total (ms) | Duration (s) | Limit violations |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| vegam (TOPPRA) | 182 | 0.046 | 0.110 | 0.003 | 0.017 | **0.176** | 1.243 | 0 |
+| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 178 | 0.070 | 0.152 | 0.004 | 0.042 | 0.270 | 1.236 | 5 acceleration |
+| TOPPRA C++ | 178 | 0.187 | 0.171 | 0.004 | 0.061 | 0.423 | 1.236 | 5 acceleration |
+| TOPPRA Python | 159 | 1.586 | 1.393 | 0.094 | 0.514 | 3.645 | 1.236 | 5 acceleration |
+| vegam (TOPPRA3, quintic) | 75 | 0.033 | 0.568 | 0.002 | 0.016 | **0.621** | 1.572 | 0 |
+| vegam (zuegig) | 41 waypoints | 0.027 | 3.016 | 0.001 | 0.016 | **3.060** | 1.340 | 0 |
 
 ## Cubic spline
 
 ![Cubic spline compute time, motion duration and phase timings](results/apple-silicon/cubic.png)
 
-| Library | Median grid `n` | Preprocessing (ms) | Solving (ms) | Construction (ms) | Sampling (ms) | Total (ms) | Duration (s) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| vegam (TOPPRA) | 182 | 0.039 | 0.103 | 0.012 | 0.013 | **0.167** | 1.243 |
-| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 178 | 0.068 | 0.149 | 0.026 | 0.038 | 0.282 | 1.236 |
-| TOPPRA C++ | 178 | 0.179 | 0.165 | 3.491 | 0.061 | 3.896 | 1.236 |
-| TOPPRA Python | 159 | 1.485 | 1.336 | 0.193 | 0.025 | 3.043 | 1.236 |
-| vegam (TOPPRA3, quintic) | 75 | 0.033 | 0.568 | 0.002 | 0.016 | **0.621** | 1.572 |
-| vegam (zuegig) | 41 waypoints | 0.027 | 3.016 | 0.001 | 0.016 | **3.060** | 1.340 |
+| Library | Median grid `n` | Preprocessing (ms) | Solving (ms) | Construction (ms) | Sampling (ms) | Total (ms) | Duration (s) | Limit violations |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| vegam (TOPPRA) | 182 | 0.039 | 0.103 | 0.012 | 0.013 | **0.167** | 1.243 | 6 velocity, 54 acceleration |
+| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 178 | 0.068 | 0.149 | 0.026 | 0.038 | 0.282 | 1.236 | 2 velocity, 41 acceleration |
+| TOPPRA C++ | 178 | 0.179 | 0.165 | 3.491 | 0.061 | 3.896 | 1.236 | 2 velocity, 41 acceleration |
+| TOPPRA Python | 159 | 1.485 | 1.336 | 0.193 | 0.025 | 3.043 | 1.236 | 3 velocity, 48 acceleration |
+| vegam (TOPPRA3, quintic) | 75 | 0.033 | 0.568 | 0.002 | 0.016 | **0.621** | 1.572 | 0 |
+| vegam (zuegig) | 41 waypoints | 0.027 | 3.016 | 0.001 | 0.016 | **3.060** | 1.340 | 0 |
 
 The largest difference on cubic output comes from constructing the spline:
 baseline TOPPRA C++ took **3.491 ms** vs **0.026 ms** for the patched build and
@@ -51,6 +51,13 @@ Bars show measured medians on log axes, with horizontal whiskers spanning the
 10th–90th percentiles across repeats and paths. `n` is the median auto-proposed
 grid size for each engine across the three moves. zuegig has no grid, so its row
 shows the number of waypoints.
+
+A limit violation is a stretch in which one joint stays more than 0.1% over its
+limit. The tables count them over all three moves on samples every 0.1 ms. With
+constant acceleration they stay within 0.6% of the limit. The cubic spline goes up
+to 22% (vegam), 15% (TOPPRA Python) and 13% (TOPPRA C++) over the acceleration
+limit, because it only meets the solved speeds at the grid points. The second-order
+engines have no jerk limit, so their jerk is not checked.
 
 [Per-path results](results/apple-silicon/summary.csv) ·
 [Pooled results](results/apple-silicon/scaling.csv) · [Limit checks](results/apple-silicon/checks.csv)

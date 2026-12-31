@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id);
 const time = $('time');
 const play = $('play');
 const loop = $('loop');
-let solver, samples, view, chart, timings, bookshelfPoints;
+let solver, samples, view, chart, timings, checks, bookshelfPoints;
 // Show the transfer on first load, then play the whole move unless scrubbed.
 let progress = 0.60, preview = true, playing = false, advance, frame;
 
@@ -196,7 +196,7 @@ function setPreset(value) {
 for (const select of presets) select.onchange = () => setPreset(select.value);
 
 function recorded() {
-  if (timings) comparison(timings);
+  if (timings) comparison(timings, checks);
 }
 const outputs = [$('output'), $('tradeOutput')];
 function setOutput(value) {
@@ -217,8 +217,8 @@ gridSlider.oninput = () => setGrid(gridSlider.value);
 updateStudyLinks();
 setGrid(gridSlider.value);
 
-summary('ur5e/results/apple-silicon/scaling.csv').then(rows => {
-  timings = rows;
+Promise.all(['scaling', 'checks'].map(name => summary(`ur5e/results/apple-silicon/${name}.csv`))).then(tables => {
+  [timings, checks] = tables;
   recorded();
 }).catch(error => { $('bars').textContent = error.message; });
 

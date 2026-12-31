@@ -54,6 +54,20 @@ assert.deepEqual([...recordedMoves].sort(), ['cross', 'reach', 'short']);
 assert.deepEqual([...recordedToppra3].sort(), ['cross', 'reach', 'short']);
 assert.deepEqual([...recordedZuegig].sort(), ['cross', 'reach', 'short']);
 
+// The page adds these up over the moves of one engine and output.
+const [checkNames, ...checkRows] = read('ur5e/results/apple-silicon/checks.csv').trim().split('\n').map(line => line.split(','));
+assert.equal(checkRows.length, rows.length);
+for (const values of checkRows) {
+  const row = Object.fromEntries(checkNames.map((name, i) => [name, values[i]]));
+  const thirdOrder = ['vegam_toppra3', 'vegam_zuegig'].includes(row.engine);
+  for (const name of ['velocity', 'acceleration', 'jerk']) {
+    const violations = row[name + '_violations'];
+    if (name === 'jerk' && !thirdOrder) assert.equal(violations, '');
+    else assert.equal(+violations > 0, +row[`peak_${name}_ratio`] > 1.001, `${row.engine} ${row.case} ${name}`);
+    if (thirdOrder) assert.equal(violations, '0');
+  }
+}
+
 let count = 0;
 for (const move of ['cross', 'reach', 'short']) {
   for (const n of grids) {
