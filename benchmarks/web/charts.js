@@ -5,8 +5,12 @@ const engines = {
   toppra_cpp_optimized: ['TOPPRA C++ (patched)', 'teal', 'https://github.com/hashb/toppra/pull/5'],
   toppra_cpp: ['TOPPRA C++', 'purple'],
   toppra_python: ['TOPPRA Python', 'orange'],
-  vegam_toppra3: ['vegam (3rd order, quintic)', 'green'],
+  vegam_toppra3: ['vegam (3rd order, TOPPRA3)', 'green'],
+  vegam_zuegig: ['vegam (3rd order, zuegig)', 'pink'],
 };
+// The jerk-limited engines have one output each, shown with either parameterizer.
+const ownOutput = {vegam_toppra3: 'quintic', vegam_zuegig: 'waypoints'};
+const points = row => Math.round(row.grid_points) + (row.engine === 'vegam_zuegig' ? ' waypoints' : ' points');
 
 function engineLabel([name, , url]) {
   return url ? `<a href="${url}" target="_blank" rel="noopener" title="View the spline patch on GitHub (opens in a new tab)">${name}</a>` : name;
@@ -146,7 +150,7 @@ function bars(rows) {
     const [name, color] = engines[row.engine];
     const ratio = baseline / row.compute_ms;
     const text = ratio === 1 ? '1× baseline' : ratio > 1 ? ratio.toFixed(2)+'× faster' : (1/ratio).toFixed(2)+'× slower';
-    const gridNote = `n=${Math.round(row.grid_points)} pts · `;
+    const gridNote = points(row) + ' · ';
     return `<div class="bar" style="--color:var(--${color})">
       <div class="row"><span>${engineLabel(engines[row.engine])}</span><strong>${text}</strong></div>
       <div class="track" title="${ratio === 1 ? name : text + ' than baseline TOPPRA Python'}"><i style="width:${100*best/row.compute_ms}%"></i></div>
@@ -173,15 +177,16 @@ function bars(rows) {
 export function comparison(data) {
   const type = $('output').value;
   const rows = Object.keys(engines)
-    .map(engine => data.find(r => r.engine === engine && r.output === (engine === 'vegam_toppra3' ? 'quintic' : type)))
+    .map(engine => data.find(r => r.engine === engine && r.output === (ownOutput[engine] ?? type)))
     .filter(Boolean);
   bars(rows);
   const v2 = rows.find(r => r.engine === 'vegam');
   const v3 = rows.find(r => r.engine === 'vegam_toppra3');
-  $('tradeText').textContent = v2 && v3
-    ? `Second-order vegam solves in ${v2.compute_ms.toFixed(3)} ms (median duration ${v2.duration_s.toFixed(3)} s); third-order TOPPRA3 enforces ±${jerkLimit} rad/s³ jerk limits in ${v3.compute_ms.toFixed(3)} ms (median duration ${v3.duration_s.toFixed(3)} s).`
+  const zuegig = rows.find(r => r.engine === 'vegam_zuegig');
+  $('tradeText').textContent = v2 && v3 && zuegig
+    ? `Second-order vegam solves in ${v2.compute_ms.toFixed(3)} ms (median duration ${v2.duration_s.toFixed(3)} s); third-order TOPPRA3 enforces ±${jerkLimit} rad/s³ jerk limits in ${v3.compute_ms.toFixed(3)} ms (median duration ${v3.duration_s.toFixed(3)} s). zuegig has the same limits and passes through the same ${zuegig.grid_points} waypoints, but chooses the motion between them. It takes ${zuegig.compute_ms.toFixed(3)} ms for a shorter motion (median duration ${zuegig.duration_s.toFixed(3)} s).`
     : 'Each point shows the median compute time and trajectory duration on each library’s default auto-proposed grid.';
-  $('tradeTitle').textContent = $('output').selectedOptions[0].text + ' + TOPPRA3 (quintic)';
+  $('tradeTitle').textContent = $('output').selectedOptions[0].text + ' + TOPPRA3 and zuegig';
   $('engines').innerHTML = Object.values(engines).map(engine =>
     `<span style="--color:var(--${engine[1]})">${engineLabel(engine)}</span>`).join('');
   const plot = $('scatter');
@@ -195,7 +200,7 @@ export function comparison(data) {
   let html = label(0, 12, 'Motion duration (s)', 'start') + label((left+right)/2, bottom+44, 'Compute time (ms) · log scale');
   for (const v of ticks) html += rule(x(v), top, x(v), bottom) + label(x(v), bottom+20, v);
   for (const v of [1.20, 1.30, 1.40, 1.50, 1.60]) html += rule(left, y(v), right, y(v)) + label(left-8, y(v)+4, v.toFixed(2), 'end');
-  const details = r => ` · ${Math.round(r.grid_points)} points · ${r.compute_ms.toFixed(3)} ms compute · ${r.duration_s.toFixed(5)} s motion`;
+  const details = r => ` · ${points(r)} · ${r.compute_ms.toFixed(3)} ms compute · ${r.duration_s.toFixed(5)} s motion`;
   function inspect(r) {
     $('inspection').innerHTML = engineLabel(engines[r.engine]);
     $('inspection').append(details(r));

@@ -42,14 +42,17 @@ function checkPlayback(samples) {
 const rows = read('ur5e/results/apple-silicon/summary.csv').trim().split('\n').slice(1);
 const recordedMoves = new Set();
 const recordedToppra3 = new Set();
+const recordedZuegig = new Set();
 for (const line of rows) {
   const [output, move, engine, n, , , duration] = line.split(',');
   assert.ok(+n >= 3 && +duration > 0, `invalid summary row: ${line}`);
   if (output === 'constant' && engine === 'vegam') recordedMoves.add(move);
   if (output === 'quintic' && engine === 'vegam_toppra3') recordedToppra3.add(move);
+  if (output === 'waypoints' && engine === 'vegam_zuegig') recordedZuegig.add(move);
 }
 assert.deepEqual([...recordedMoves].sort(), ['cross', 'reach', 'short']);
 assert.deepEqual([...recordedToppra3].sort(), ['cross', 'reach', 'short']);
+assert.deepEqual([...recordedZuegig].sort(), ['cross', 'reach', 'short']);
 
 let count = 0;
 for (const move of ['cross', 'reach', 'short']) {

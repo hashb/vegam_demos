@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Trajectory benchmarks · vegam demos</title>
-  <meta name="description" content="Replay UR5e trajectories in WebAssembly, inspect joint jerk and compare vegam with three TOPPRA implementations across seven grid sizes.">
+  <meta name="description" content="Replay UR5e trajectories in WebAssembly, inspect joint jerk and compare vegam’s three planners with three TOPPRA implementations.">
   <script src="../theme.js"></script>
   <link rel="stylesheet" href="../theme.css">
   <link rel="stylesheet" href="web/style.css">
@@ -14,7 +14,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="vegam demos">
   <meta property="og:title" content="Trajectory benchmarks · vegam demos">
-  <meta property="og:description" content="Replay UR5e trajectories in WebAssembly, inspect joint jerk and compare vegam with three TOPPRA implementations across seven grid sizes.">
+  <meta property="og:description" content="Replay UR5e trajectories in WebAssembly, inspect joint jerk and compare vegam’s three planners with three TOPPRA implementations.">
   <meta property="og:url" content="https://demos.vegam.fyi/benchmarks/">
   <meta property="og:image" content="https://demos.vegam.fyi/docs/og/benchmarks.jpg">
   <meta property="og:image:width" content="1200">
@@ -52,7 +52,7 @@
   </header>
   <main>
     <h1>Trajectory benchmarks</h1>
-    <p class="intro">Run vegam v0.0.7 on a UR5e move, inspect joint jerk and compare five engines using each library’s default grid.</p>
+    <p class="intro">Run vegam v0.0.7 on a UR5e move, inspect joint jerk and compare six engines, using default grids where they need one.</p>
     <section class="panel live-panel" aria-label="Live UR5e replay">
       <div class="toolbar">
         <label>Move<select id="move"><option value="reach">Reach</option><option value="short">Short</option><option value="cross">Cross</option></select></label>
@@ -120,7 +120,7 @@
 
     <section id="speed">
       <h2>Engine speed</h2>
-      <p class="lead">All four second-order engines use TOPPRA with constant joint limits and each library’s default grid, sampling positions every 2 ms. The fifth row adds vegam’s jerk-limited TOPPRA3 (±200 rad/s³) with quintic output. Measured with vegam v0.0.7; each median covers 300 runs in a 14-core Linux VM on Apple silicon.</p>
+      <p class="lead">All four second-order engines use TOPPRA with constant joint limits and each library’s default grid, sampling positions every 2 ms. The last two rows limit jerk to ±200 rad/s³: TOPPRA3 times the same path, and zuegig chooses its own motion through the same 41 waypoints. Measured with vegam v0.0.7; each median covers 300 runs in a 14-core Linux VM on Apple silicon.</p>
       <div class="panel">
         <div class="toolbar">
           <label>Parameterizer<select id="output"><option value="constant" selected>Constant acceleration</option><option value="cubic">Cubic spline</option></select></label>
@@ -152,7 +152,7 @@
         <div id="scatter" class="plot"></div>
         <p class="note" id="inspection" aria-live="polite"></p>
       </div>
-      <p class="note">Measured with vegam v0.0.7 using each library’s default grid and constraints. Between grid points, unchecked second-order motion can exceed limits; TOPPRA3 enforces velocity, acceleration, and jerk limits continuously. <a href="ur5e/results/apple-silicon/checks.csv">View sampled checks</a></p>
+      <p class="note">Measured with vegam v0.0.7 using each library’s default grid and constraints. Between grid points, unchecked second-order motion can exceed limits; TOPPRA3 and zuegig keep velocity, acceleration, and jerk within their limits throughout. <a href="ur5e/results/apple-silicon/checks.csv">View sampled checks</a></p>
     </section>
     <section>
       <div class="row wrap">

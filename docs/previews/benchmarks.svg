@@ -1,22 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="500" height="350" viewBox="0 0 500 350">
   <rect width="500" height="350" fill="#eaf1fa"/>
-  <g font-family="system-ui,sans-serif" font-weight="600" font-size="18" fill="#182b46">
-    <text x="36" y="48" font-size="22">Speedup vs. TOPPRA Python</text>
-    <text x="36" y="77" font-weight="400" fill="#506780">Constant acceleration · Default auto grids · vegam v0.0.7</text>
-    <text x="36" y="122">vegam (2nd order)</text>
-    <text x="36" y="180">TOPPRA C++ (patched)</text>
-    <text x="36" y="238">TOPPRA C++</text>
-    <text x="36" y="296">TOPPRA Python</text>
+  <g font-family="system-ui,sans-serif" font-weight="600" font-size="16.5" fill="#182b46">
+    <text x="36" y="46" font-size="22">Speedup vs. TOPPRA Python</text>
+    <text x="36" y="73" font-size="18" font-weight="400" fill="#506780">Median over three UR5e moves · vegam v0.0.7</text>
+    <text x="36" y="112">vegam (2nd order)</text>
+    <text x="36" y="154">TOPPRA C++ (patched)</text>
+    <text x="36" y="196">TOPPRA C++</text>
+    <text x="36" y="238">vegam (3rd order, TOPPRA3)</text>
+    <text x="36" y="280">vegam (3rd order, zuegig)</text>
+    <text x="36" y="322">TOPPRA Python</text>
     <g text-anchor="end">
-      <text x="464" y="122">20.69×</text>
-      <text x="464" y="180">13.48×</text>
-      <text x="464" y="238">8.62×</text>
-      <text x="464" y="296">1×</text>
+      <text x="464" y="112">20.69×</text>
+      <text x="464" y="154">13.48×</text>
+      <text x="464" y="196">8.62×</text>
+      <text x="464" y="238">5.87×</text>
+      <text x="464" y="280">1.19×</text>
+      <text x="464" y="322">1×</text>
     </g>
   </g>
-  <path d="M36 140h428M36 198h428M36 256h428M36 314h428" stroke-width="14" stroke="#d9e3f0"/>
-  <rect x="36" y="133" width="428" height="14" fill="#226ce1"/>
-  <rect x="36" y="191" width="278.79" height="14" fill="#008b82"/>
-  <rect x="36" y="249" width="178.27" height="14" fill="#8852db"/>
-  <rect x="36" y="307" width="20.68" height="14" fill="#de6324"/>
+  <path d="M36 125h428M36 167h428M36 209h428M36 251h428M36 293h428M36 335h428" stroke-width="11" stroke="#d9e3f0"/>
+  <rect x="36" y="119.5" width="428.00" height="11" fill="#226ce1"/>
+  <rect x="36" y="161.5" width="278.79" height="11" fill="#008b82"/>
+  <rect x="36" y="203.5" width="178.27" height="11" fill="#8852db"/>
+  <rect x="36" y="245.5" width="121.47" height="11" fill="#137755"/>
+  <rect x="36" y="287.5" width="24.63" height="11" fill="#c02f78"/>
+  <rect x="36" y="329.5" width="20.68" height="11" fill="#de6324"/>
 </svg>

@@ -6,7 +6,9 @@ on Apple silicon. Each library
 solved the same three blended UR5e moves using its own default joint-limit
 constraints and default auto-proposed grid, returning joint positions every 2 ms.
 `vegam (TOPPRA3)` adds a ±200 rad/s³ joint jerk limit with quintic-spline output
-and continuous limit enforcement.
+and continuous limit enforcement. `vegam (zuegig)` has the same three limits and
+passes through the same 41 waypoints, but chooses the motion between them. It took
+3.060 ms, about five times as long as TOPPRA3, and its motions were 12–18% shorter.
 
 ## Constant acceleration
 
@@ -22,6 +24,7 @@ milliseconds.
 | TOPPRA C++ | 178 | 0.187 | 0.171 | 0.004 | 0.061 | 0.423 | 1.236 |
 | TOPPRA Python | 159 | 1.586 | 1.393 | 0.094 | 0.514 | 3.645 | 1.236 |
 | vegam (TOPPRA3, quintic) | 75 | 0.033 | 0.568 | 0.002 | 0.016 | **0.621** | 1.572 |
+| vegam (zuegig) | 41 waypoints | 0.027 | 3.016 | 0.001 | 0.016 | **3.060** | 1.340 |
 
 ## Cubic spline
 
@@ -34,6 +37,7 @@ milliseconds.
 | TOPPRA C++ | 178 | 0.179 | 0.165 | 3.491 | 0.061 | 3.896 | 1.236 |
 | TOPPRA Python | 159 | 1.485 | 1.336 | 0.193 | 0.025 | 3.043 | 1.236 |
 | vegam (TOPPRA3, quintic) | 75 | 0.033 | 0.568 | 0.002 | 0.016 | **0.621** | 1.572 |
+| vegam (zuegig) | 41 waypoints | 0.027 | 3.016 | 0.001 | 0.016 | **3.060** | 1.340 |
 
 The largest difference on cubic output comes from constructing the spline:
 baseline TOPPRA C++ took **3.491 ms** vs **0.026 ms** for the patched build and
@@ -45,7 +49,8 @@ and uses Horner's method for evaluation.
 
 Bars show measured medians on log axes, with horizontal whiskers spanning the
 10th–90th percentiles across repeats and paths. `n` is the median auto-proposed
-grid size for each engine across the three moves.
+grid size for each engine across the three moves. zuegig has no grid, so its row
+shows the number of waypoints.
 
 [Per-path results](results/apple-silicon/summary.csv) ·
 [Pooled results](results/apple-silicon/scaling.csv) · [Limit checks](results/apple-silicon/checks.csv)
@@ -53,13 +58,13 @@ grid size for each engine across the three moves.
 ## What is timed
 
 Each call starts with the same 41 six-joint waypoints and ends with an array of
-joint positions. Compute times use wall-clock milliseconds. All five
+joint positions. Compute times use wall-clock milliseconds. All six
 configurations run through Python, including both C++ bindings.
 
 | Phase | Included work |
 |---|---|
-| Preprocessing | Fit the natural cubic input path, construct default joint-limit constraints, propose default gridpoints (where done at setup), and initialize the solver. |
-| Solving | Compute the rest-to-rest speed profile (`parameterization_ms`). |
+| Preprocessing | Fit the natural cubic input path (not for zuegig), construct default joint-limit constraints, propose default gridpoints (where done at setup), and initialize the solver. |
+| Solving | Compute the rest-to-rest speed profile, or the whole motion for zuegig (`parameterization_ms`). |
 | Construction | Fit the cubic spline or construct the constant-acceleration / quintic-spline trajectory (`construction_ms`). |
 | Sampling | Create one time array and evaluate **positions only** in one batch every 2 ms from zero. Include the exact endpoint once, even when the last interval is shorter. |
 
@@ -80,7 +85,7 @@ are computed independently, so only individual trial times add up exactly.
 [Short, Cross and Reach](workload.py) differ in shoulder sweep, reach and wrist
 rotation. Each is a single continuous solve with constant joint limits of
 ±π rad/s velocity and ±15 rad/s² acceleration (plus ±200 rad/s³ jerk for
-`vegam (TOPPRA3)`). The first and last 20% of the waypoints move the tool 12 cm
+`vegam (TOPPRA3)` and `vegam (zuegig)`). The first and last 20% of the waypoints move the tool 12 cm
 vertically at fixed orientation, smoothly blended into the transfer.
 
 `vegam` lets `vegam.SplineInterpolator(way, bc_type="natural")` auto-select
@@ -89,7 +94,8 @@ use uniform `np.linspace(0, 1, 41)`. Each library uses its own built-in default
 joint constraints and default auto-proposed grid (`propose_gridpoints()` /
 `proposeGridpoints()` / vegam's default grid). Second-order engines run without
 extra limit enforcement; `vegam (TOPPRA3)` uses `vegam.fast_plan_options()`
-with continuous limit enforcement and `QuinticSpline` output.
+with continuous limit enforcement and `QuinticSpline` output. `vegam (zuegig)`
+calls `vegam.plan_waypoints()` with its default options.
 
 ## Reproduce
 

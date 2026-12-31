@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 from report import aggregate
-from run import OUTPUTS, PATHS, prepare, solve, trial
+from run import OUTPUTS, PATHS, THIRD_ORDER_ENGINES, prepare, solve, trial
 from workload import CASES, CYCLE, sample_times
 
 
@@ -34,7 +34,7 @@ def test_vertical_legs_and_auto_vegam(case):
         np.testing.assert_allclose(radius, radius[0], atol=4e-5)
         assert abs((height[-1] - height[0]) - displacement) < 4e-5
 
-    data = solve("vegam", solver)
+    data = solve("vegam", path, solver)
     speeds, _ = data._toppra_profile()
     assert np.all(speeds[1:-1] > 0)
 
@@ -51,8 +51,9 @@ def test_trial_and_summary(output):
     assert pooled["compute_ms"] == np.median([r["compute_ms"] for r in rows])
 
 
-def test_toppra3_trial():
-    _, ratios = trial("vegam_toppra3", "reach", "quintic", check=True)
+@pytest.mark.parametrize("output", THIRD_ORDER_ENGINES)
+def test_third_order_trial(output):
+    _, ratios = trial(THIRD_ORDER_ENGINES[output], "reach", output, check=True)
     assert ratios["peak_velocity_ratio"] <= 1.01
     assert ratios["peak_acceleration_ratio"] <= 1.01
     assert ratios["peak_jerk_ratio"] <= 1.01

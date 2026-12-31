@@ -13,7 +13,7 @@ From the demos repository root, run
 make bench
 ```
 
-This builds the engines, runs the four-way UR5e comparison and all five
+This builds the engines, runs the six-way UR5e comparison and all five
 studies, then writes CSVs and plots under `build/bench/results/`. The first
 run downloads dependencies. Subsequent runs reuse the local build. The
 published data stays untouched. Timings will vary by machine.

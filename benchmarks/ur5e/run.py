@@ -24,9 +24,10 @@ import vegam
 import vegam.compat.toppra as compat
 
 SECOND_ORDER_ENGINES = ("vegam", "toppra_python", "toppra_cpp", "toppra_cpp_optimized")
-THIRD_ORDER_ENGINES = ("vegam_toppra3",)
 ENGINES = tuple(STYLES)
 OUTPUTS = {"cubic": "ParametrizeSpline", "constant": "ParametrizeConstAccel"}
+# Jerk-limited engines have one kind of output each. zuegig takes the waypoints themselves.
+THIRD_ORDER_ENGINES = {"quintic": "vegam_toppra3", "waypoints": "vegam_zuegig"}
 PATHS = {case: waypoints(case) for case in CASES}
 VLIM = np.full(6, VELOCITY)
 ALIM = np.full(6, ACCELERATION)
@@ -61,6 +62,13 @@ def prepare(engine, way):
             vegam.constraint.JointJerk(JLIM),
         ]
         solver = vegam.algorithm.TOPPRA3(path, constraints, vegam.fast_plan_options())
+    elif engine == "vegam_zuegig":
+        path = way  # no path to fit: zuegig chooses the motion between the waypoints
+        solver = [
+            vegam.constraint.JointVelocity(VLIM),
+            vegam.constraint.JointAcceleration(ALIM),
+            vegam.constraint.JointJerk(JLIM),
+        ]
     elif engine == "toppra_python":
         path = toppra.SplineInterpolator(KNOTS, way, bc_type="natural")
         constraints = [
@@ -80,7 +88,12 @@ def prepare(engine, way):
     return path, solver
 
 
-def solve(engine, solver):
+def solve(engine, path, solver):
+    if engine == "vegam_zuegig":
+        result = vegam.plan_waypoints(path, solver)
+        if not result.ok:
+            raise RuntimeError(f"{engine} solve failed: {result.data.status} ({result.data.message})")
+        return result
     if engine in ("vegam", "vegam_toppra3"):
         data = solver.compute_parameterization()
         if data.status != vegam.ReturnCode.OK:
@@ -105,6 +118,8 @@ def construct(engine, output, path, solver, solved):
         return solved.gridpoints, compat.ParametrizeSpline(path, solved.gridpoints, speeds)
     if engine == "vegam_toppra3":
         return solved.gridpoints, solver.core.make_parameterizer()
+    if engine == "vegam_zuegig":
+        return path, solved.trajectory
     grid, profile = solved
     api = toppra if engine == "toppra_python" else cpp
     return grid, getattr(api, OUTPUTS[output])(path, grid, profile)
@@ -115,7 +130,7 @@ def trial(engine, case, output, check=False):
     t0 = perf_counter_ns()
     path, solver = prepare(engine, way)
     t1 = perf_counter_ns()
-    solved = solve(engine, solver)
+    solved = solve(engine, path, solver)
     t2 = perf_counter_ns()
     grid, trajectory = construct(engine, output, path, solver, solved)
     duration = float(trajectory.duration)
@@ -125,9 +140,15 @@ def trial(engine, case, output, check=False):
     t4 = perf_counter_ns()
 
     if check:
-        if len(grid) < 3 or not np.all(np.diff(grid) > 0):
-            raise ValueError(f"Invalid grid for {engine}: {len(grid)} points")
-        np.testing.assert_allclose(grid[[0, -1]], path.path_interval, atol=1e-12, rtol=0)
+        if engine == "vegam_zuegig":
+            arrivals = np.asarray(trajectory.waypoint_times)
+            if arrivals.shape != (len(way),) or not np.all(np.diff(arrivals) > 0):
+                raise ValueError(f"Invalid waypoint times for {engine}")
+            np.testing.assert_allclose(trajectory(arrivals), way, atol=1e-7, rtol=0)
+        else:
+            if len(grid) < 3 or not np.all(np.diff(grid) > 0):
+                raise ValueError(f"Invalid grid for {engine}: {len(grid)} points")
+            np.testing.assert_allclose(grid[[0, -1]], path.path_interval, atol=1e-12, rtol=0)
         if engine == "vegam" and solver.options.enforcement.enabled:
             raise ValueError("Unexpected enforcement on second-order vegam")
         if engine == "vegam_toppra3" and not solved.limits_satisfied:
@@ -136,8 +157,10 @@ def trial(engine, case, output, check=False):
             raise ValueError(f"Invalid C++ trajectory for {engine}")
         if positions.shape != (len(times), 6) or not np.isfinite(positions).all():
             raise ValueError(f"Invalid sampled positions for {engine}")
-        np.testing.assert_allclose(positions[[0, -1]], way[[0, -1]], atol=1e-9, rtol=0)
-        if engine == "vegam_toppra3":
+        # zuegig integrates its motion from the start, so it ends a few nanoradians off.
+        tolerance = 1e-7 if engine == "vegam_zuegig" else 1e-9
+        np.testing.assert_allclose(positions[[0, -1]], way[[0, -1]], atol=tolerance, rtol=0)
+        if engine in THIRD_ORDER_ENGINES.values():
             np.testing.assert_allclose(trajectory(np.array([0.0, duration]), 1), 0, atol=1e-6)
             speeds = None
         else:
@@ -156,7 +179,9 @@ def trial(engine, case, output, check=False):
             peak_velocity_ratio=float(np.max(np.abs(trajectory(times, 1)) / VLIM)),
             peak_acceleration_ratio=float(np.max(np.abs(trajectory(times, 2)) / ALIM)),
             peak_jerk_ratio=(
-                float(np.max(np.abs(trajectory(times, 3)) / JLIM)) if engine == "vegam_toppra3" else ""
+                float(np.max(np.abs(trajectory(times, 3)) / JLIM))
+                if engine in THIRD_ORDER_ENGINES.values()
+                else ""
             ),
         )
         phases = np.linspace(0, 1, 1001)
@@ -186,7 +211,7 @@ def measure(workers, args):
 
     rng = random.Random(891)
     rows, checks = [], []
-    for output in args.outputs:
+    for output in filter(OUTPUTS.get, args.outputs):
         for case in CASES:
             comparisons = {}
             for engine in SECOND_ORDER_ENGINES:
@@ -209,20 +234,23 @@ def measure(workers, args):
                         rows.append(dict(repetition=rep, **row))
         print(f"Validated and measured {output}", flush=True)
 
-    for case in CASES:
-        _, ratios = call("vegam_toppra3", case, "quintic", True)
-        checks.append(dict(case=case, output="quintic", engine="vegam_toppra3", **ratios))
-        for rep in range(-args.warmups, args.reps):
-            row = call("vegam_toppra3", case, "quintic")
-            if rep >= 0:
-                rows.append(dict(repetition=rep, **row))
-    print("Validated and measured quintic (TOPPRA3)", flush=True)
+    for output in filter(THIRD_ORDER_ENGINES.get, args.outputs):
+        engine = THIRD_ORDER_ENGINES[output]
+        for case in CASES:
+            _, ratios = call(engine, case, output, True)
+            checks.append(dict(case=case, output=output, engine=engine, **ratios))
+            for rep in range(-args.warmups, args.reps):
+                row = call(engine, case, output)
+                if rep >= 0:
+                    rows.append(dict(repetition=rep, **row))
+        print(f"Validated and measured {output} ({engine})", flush=True)
     return rows, checks
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--outputs", nargs="+", choices=list(OUTPUTS), default=list(OUTPUTS))
+    outputs = [*OUTPUTS, *THIRD_ORDER_ENGINES]
+    parser.add_argument("--outputs", nargs="+", choices=outputs, default=outputs)
     parser.add_argument("--reps", type=int, default=100)
     parser.add_argument("--warmups", type=int, default=3)
     parser.add_argument("--stock", type=Path, default=Path("build/stock"))
