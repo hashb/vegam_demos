@@ -7,8 +7,8 @@ solved the same three blended UR5e moves using its own default joint-limit
 constraints and default auto-proposed grid, returning joint positions every 2 ms.
 `vegam (TOPPRA3)` adds a ±200 rad/s³ joint jerk limit with quintic-spline output
 and continuous limit enforcement. `vegam (zuegig)` has the same three limits and
-passes through the same 41 waypoints, but chooses the motion between them. It took
-3.060 ms, about five times as long as TOPPRA3, and its motions were 12–18% shorter.
+passes through 18 of the 41 waypoints, but chooses the motion between them. It took
+1.323 ms, about twice as long as TOPPRA3, and its motions were 13–19% shorter.
 
 ## Constant acceleration
 
@@ -24,7 +24,7 @@ milliseconds.
 | TOPPRA C++ | 178 | 0.187 | 0.171 | 0.004 | 0.061 | 0.423 | 1.236 | 5 acceleration |
 | TOPPRA Python | 159 | 1.586 | 1.393 | 0.094 | 0.514 | 3.645 | 1.236 | 5 acceleration |
 | vegam (TOPPRA3, quintic) | 75 | 0.033 | 0.568 | 0.002 | 0.016 | **0.621** | 1.572 | 0 |
-| vegam (zuegig) | 41 waypoints | 0.027 | 3.016 | 0.001 | 0.016 | **3.060** | 1.340 | 0 |
+| vegam (zuegig) | 18 waypoints | 0.150 | 1.157 | 0.001 | 0.014 | **1.323** | 1.338 | 0 |
 
 ## Cubic spline
 
@@ -37,7 +37,7 @@ milliseconds.
 | TOPPRA C++ | 178 | 0.179 | 0.165 | 3.491 | 0.061 | 3.896 | 1.236 | 2 velocity, 41 acceleration |
 | TOPPRA Python | 159 | 1.485 | 1.336 | 0.193 | 0.025 | 3.043 | 1.236 | 3 velocity, 48 acceleration |
 | vegam (TOPPRA3, quintic) | 75 | 0.033 | 0.568 | 0.002 | 0.016 | **0.621** | 1.572 | 0 |
-| vegam (zuegig) | 41 waypoints | 0.027 | 3.016 | 0.001 | 0.016 | **3.060** | 1.340 | 0 |
+| vegam (zuegig) | 18 waypoints | 0.150 | 1.157 | 0.001 | 0.014 | **1.323** | 1.338 | 0 |
 
 The largest difference on cubic output comes from constructing the spline:
 baseline TOPPRA C++ took **3.491 ms** vs **0.026 ms** for the patched build and
@@ -50,7 +50,7 @@ and uses Horner's method for evaluation.
 Bars show measured medians on log axes, with horizontal whiskers spanning the
 10th–90th percentiles across repeats and paths. `n` is the median auto-proposed
 grid size for each engine across the three moves. zuegig has no grid, so its row
-shows the number of waypoints.
+shows the number of waypoints it passed through.
 
 A limit violation is a stretch in which one joint stays more than 0.1% over its
 limit. The tables count them over all three moves on samples every 0.1 ms. With
@@ -70,7 +70,7 @@ configurations run through Python, including both C++ bindings.
 
 | Phase | Included work |
 |---|---|
-| Preprocessing | Fit the natural cubic input path (not for zuegig), construct default joint-limit constraints, propose default gridpoints (where done at setup), and initialize the solver. |
+| Preprocessing | Fit the natural cubic input path (for zuegig, filter the waypoints instead), construct default joint-limit constraints, propose default gridpoints (where done at setup), and initialize the solver. |
 | Solving | Compute the rest-to-rest speed profile, or the whole motion for zuegig (`parameterization_ms`). |
 | Construction | Fit the cubic spline or construct the constant-acceleration / quintic-spline trajectory (`construction_ms`). |
 | Sampling | Create one time array and evaluate **positions only** in one batch every 2 ms from zero. Include the exact endpoint once, even when the last interval is shorter. |
@@ -103,6 +103,16 @@ joint constraints and default auto-proposed grid (`propose_gridpoints()` /
 extra limit enforcement; `vegam (TOPPRA3)` uses `vegam.fast_plan_options()`
 with continuous limit enforcement and `QuinticSpline` output. `vegam (zuegig)`
 calls `vegam.plan_waypoints()` with its default options.
+
+zuegig needs only the waypoints that shape the motion, so the benchmark first drops
+those within 0.001 rad of the straight line between their neighbors, in every joint.
+This is the rule of Ruckig's `filter_intermediate_positions()`, written in Python in
+[`workload.py`](workload.py), and its 0.12 ms count as preprocessing. 18 waypoints
+remain on each move, and the motion stays within 0.01 rad of the path that the other
+engines follow (`path_deviation_rad` in the limit checks). Without the filter, zuegig
+took 3.060 ms for motions up to 1.5% longer. A larger threshold shortens the motion
+further but lets it leave the path: at 0.1 rad, 4 waypoints remain and it strays by
+up to 0.5 rad.
 
 ## Reproduce
 

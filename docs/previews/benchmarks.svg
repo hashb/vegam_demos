@@ -14,7 +14,7 @@
       <text x="464" y="154">13.48×</text>
       <text x="464" y="196">8.62×</text>
       <text x="464" y="238">5.87×</text>
-      <text x="464" y="280">1.19×</text>
+      <text x="464" y="280">2.76×</text>
       <text x="464" y="322">1×</text>
     </g>
   </g>
@@ -23,6 +23,6 @@
   <rect x="36" y="161.5" width="278.79" height="11" fill="#008b82"/>
   <rect x="36" y="203.5" width="178.27" height="11" fill="#8852db"/>
   <rect x="36" y="245.5" width="121.47" height="11" fill="#137755"/>
-  <rect x="36" y="287.5" width="24.63" height="11" fill="#c02f78"/>
+  <rect x="36" y="287.5" width="56.99" height="11" fill="#c02f78"/>
   <rect x="36" y="329.5" width="20.68" height="11" fill="#de6324"/>
 </svg>

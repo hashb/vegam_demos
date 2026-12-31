@@ -18,7 +18,17 @@ for variable in ("OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THRE
 import numpy as np
 import toppra
 from report import STYLES, summarize, write_csv
-from workload import ACCELERATION, CASES, JERK, KNOTS, VELOCITY, sample_times, waypoints
+from workload import (
+    ACCELERATION,
+    CASES,
+    FILTER,
+    JERK,
+    KNOTS,
+    VELOCITY,
+    filter_waypoints,
+    sample_times,
+    waypoints,
+)
 
 import vegam
 import vegam.compat.toppra as compat
@@ -64,7 +74,8 @@ def prepare(engine, way):
         ]
         solver = vegam.algorithm.TOPPRA3(path, constraints, vegam.fast_plan_options())
     elif engine == "vegam_zuegig":
-        path = way  # no path to fit: zuegig chooses the motion between the waypoints
+        # No path to fit: zuegig chooses the motion between the waypoints that remain.
+        path = way[filter_waypoints(way, FILTER)]
         solver = [
             vegam.constraint.JointVelocity(VLIM),
             vegam.constraint.JointAcceleration(ALIM),
@@ -145,6 +156,13 @@ def limit_use(trajectory, engine):
     return result
 
 
+def path_deviation(trajectory, way):
+    """Largest distance, in the worst joint, from the smooth path through all waypoints."""
+    path = vegam.SplineInterpolator(way, bc_type="natural")(np.linspace(0, 1, 4001))
+    samples = trajectory(np.linspace(0, trajectory.duration, 1001))
+    return max(float(np.min(np.max(np.abs(path - q), axis=1))) for q in samples)
+
+
 def trial(engine, case, output, check=False):
     way = PATHS[case]
     t0 = perf_counter_ns()
@@ -162,9 +180,9 @@ def trial(engine, case, output, check=False):
     if check:
         if engine == "vegam_zuegig":
             arrivals = np.asarray(trajectory.waypoint_times)
-            if arrivals.shape != (len(way),) or not np.all(np.diff(arrivals) > 0):
+            if arrivals.shape != (len(path),) or not np.all(np.diff(arrivals) > 0):
                 raise ValueError(f"Invalid waypoint times for {engine}")
-            np.testing.assert_allclose(trajectory(arrivals), way, atol=1e-7, rtol=0)
+            np.testing.assert_allclose(trajectory(arrivals), path, atol=1e-7, rtol=0)
         else:
             if len(grid) < 3 or not np.all(np.diff(grid) > 0):
                 raise ValueError(f"Invalid grid for {engine}: {len(grid)} points")
@@ -194,6 +212,7 @@ def trial(engine, case, output, check=False):
             if not np.isfinite(speeds).all() or not np.all(speeds[1:-1] > 0):
                 raise ValueError(f"Unexpected interior stop for {engine}")
         ratios = dict(grid_points=len(grid), duration_s=duration, **limit_use(trajectory, engine))
+        ratios["path_deviation_rad"] = path_deviation(trajectory, way) if engine == "vegam_zuegig" else ""
         phases = np.linspace(0, 1, 1001)
         comparison = None
         if engine in ("toppra_cpp", "toppra_cpp_optimized"):

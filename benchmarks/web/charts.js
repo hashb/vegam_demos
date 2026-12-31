@@ -212,7 +212,7 @@ export function comparison(data, checks) {
   const v3 = rows.find(r => r.engine === 'vegam_toppra3');
   const zuegig = rows.find(r => r.engine === 'vegam_zuegig');
   $('tradeText').textContent = v2 && v3 && zuegig
-    ? `Second-order vegam solves in ${v2.compute_ms.toFixed(3)} ms (median duration ${v2.duration_s.toFixed(3)} s); third-order TOPPRA3 enforces ±${jerkLimit} rad/s³ jerk limits in ${v3.compute_ms.toFixed(3)} ms (median duration ${v3.duration_s.toFixed(3)} s). zuegig has the same limits and passes through the same ${zuegig.grid_points} waypoints, but chooses the motion between them. It takes ${zuegig.compute_ms.toFixed(3)} ms for a shorter motion (median duration ${zuegig.duration_s.toFixed(3)} s).`
+    ? `Second-order vegam solves in ${v2.compute_ms.toFixed(3)} ms (median duration ${v2.duration_s.toFixed(3)} s); third-order TOPPRA3 enforces ±${jerkLimit} rad/s³ jerk limits in ${v3.compute_ms.toFixed(3)} ms (median duration ${v3.duration_s.toFixed(3)} s). zuegig has the same limits and passes through ${zuegig.grid_points} of the 41 waypoints, but chooses the motion between them. It takes ${zuegig.compute_ms.toFixed(3)} ms for a shorter motion (median duration ${zuegig.duration_s.toFixed(3)} s).`
     : 'Each point shows the median compute time and trajectory duration on each library’s default auto-proposed grid.';
   $('tradeTitle').textContent = $('output').selectedOptions[0].text + ' + TOPPRA3 and zuegig';
   $('engines').innerHTML = Object.values(engines).map(engine =>

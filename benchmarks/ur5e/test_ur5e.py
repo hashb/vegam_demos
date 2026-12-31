@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from report import aggregate
 from run import OUTPUTS, PATHS, THIRD_ORDER_ENGINES, limit_use, prepare, solve, trial
-from workload import CASES, CYCLE, VELOCITY, sample_times
+from workload import CASES, CYCLE, FILTER, VELOCITY, filter_waypoints, sample_times
 
 
 @pytest.mark.parametrize("duration", [0.0003, CYCLE, 0.01, 1.776, 1.7791])
@@ -59,6 +59,27 @@ def test_third_order_trial(output):
     assert ratios["peak_jerk_ratio"] <= 1.01
     for name in ("velocity", "acceleration", "jerk"):
         assert ratios[f"{name}_violations"] == 0
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_filtered_waypoints_stay_near_their_lines(case):
+    way = PATHS[case]
+    kept = filter_waypoints(way, FILTER)
+    assert kept[0] == 0 and kept[-1] == len(way) - 1
+    assert 2 < len(kept) < len(way)
+    for a, b in zip(kept, kept[1:], strict=False):
+        line = way[a] + np.linspace(0, 1, 20001)[:, None] * (way[b] - way[a])
+        for point in way[a + 1 : b]:
+            assert np.abs(line - point).max(axis=1).min() <= FILTER + 1e-5
+    _, ratios = trial("vegam_zuegig", case, "waypoints", check=True)
+    assert ratios["grid_points"] == len(kept)
+    assert ratios["path_deviation_rad"] < 0.011
+
+
+def test_filter_keeps_corners():
+    way = np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [2.0, 1.0], [2.0, 2.0]])
+    assert filter_waypoints(way, 0.01) == [0, 2, 4]
+    assert filter_waypoints(way[:, ::-1], 0.01) == [0, 2, 4]
 
 
 def test_violation_count():

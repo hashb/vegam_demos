@@ -120,7 +120,7 @@
 
     <section id="speed">
       <h2>Engine speed</h2>
-      <p class="lead">All four second-order engines use TOPPRA with constant joint limits and each library’s default grid, sampling positions every 2 ms. The last two rows limit jerk to ±200 rad/s³: TOPPRA3 times the same path, and zuegig chooses its own motion through the same 41 waypoints. Measured with vegam v0.0.7; each median covers 300 runs in a 14-core Linux VM on Apple silicon.</p>
+      <p class="lead">All four second-order engines use TOPPRA with constant joint limits and each library’s default grid, sampling positions every 2 ms. The last two rows limit jerk to ±200 rad/s³: TOPPRA3 times the same path, and zuegig chooses its own motion through 18 of the 41 waypoints, after a filter drops those within 0.001 rad of a straight line. Measured with vegam v0.0.7; each median covers 300 runs in a 14-core Linux VM on Apple silicon.</p>
       <div class="panel">
         <div class="toolbar">
           <label>Parameterizer<select id="output"><option value="constant" selected>Constant acceleration</option><option value="cubic">Cubic spline</option></select></label>
