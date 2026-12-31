@@ -16,7 +16,7 @@ const rowLabel = ({engine}) => shortNames[engine] ?? engineLabel(engines[engine]
 const orders = [['second', '2nd order', 'no jerk limit'], ['third', '3rd order', 'limits jerk']];
 const grouped = (rows, draw) => orders.map(([order, name, note], i) => `<div class="order ${order}">
   <h4><b>${name}</b> ${note}</h4>${rows.filter(row => (row.engine in ownOutput) === (i === 1)).map(draw).join('')}</div>`).join('');
-const points = row => Math.round(row.grid_points) + (row.engine === 'vegam_zuegig' ? ' waypoints' : ' points');
+const points = row => Math.round(row.grid_points) + (row.engine === 'vegam_zuegig' ? ' waypoints' : ' grid points');
 
 function engineLabel([name, , url]) {
   return url ? `<a href="${url}" target="_blank" rel="noopener" title="View the spline patch on GitHub (opens in a new tab)">${name}</a>` : name;
@@ -186,13 +186,13 @@ function bars(rows) {
     return `<div class="bar">
       <div class="row"><span>${rowLabel(row)}</span><strong>${text}</strong></div>
       <div class="track" title="${ratio === 1 ? name : text + ' than baseline TOPPRA Python'}"><i style="width:${100*best/row.compute_ms}%"></i></div>
-      <div class="parts">${gridNote}10th–90th percentile · ${row.compute_p10_ms.toFixed(3)}–${row.compute_p90_ms.toFixed(3)} ms</div></div>`;
+      <div class="parts">${gridNote}80% of runs in ${row.compute_p10_ms.toFixed(3)}–${row.compute_p90_ms.toFixed(3)} ms</div></div>`;
   });
   $('phases').innerHTML = phases.map(([label, , color]) =>
     `<span style="--color:var(--${color})">${label}</span>`).join('');
   const stock = rows.find(r => r.engine === 'toppra_cpp');
   const construction = stock.output === 'cubic' ? 'fit the cubic spline' : 'construct the constant-acceleration trajectory';
-  $('phaseNote').textContent = `At ${Math.round(stock.grid_points)} auto-proposed points, stock TOPPRA C++ took ${stock.parameterization_ms.toFixed(3)} ms to solve for path speeds and ${stock.construction_ms.toFixed(3)} ms to ${construction}.`;
+  $('phaseNote').textContent = `On the same ${Math.round(stock.grid_points)} grid points, stock TOPPRA C++ took ${stock.parameterization_ms.toFixed(3)} ms to solve for path speeds and ${stock.construction_ms.toFixed(3)} ms to ${construction}.`;
   $('stacks').innerHTML = grouped(rows, row => {
     const total = phases.reduce((sum, [, key]) => sum + row[key], 0);
     const pieces = phases.map(([label, key, color]) => {
@@ -218,7 +218,7 @@ export function comparison(data, checks) {
   const zuegig = rows.find(r => r.engine === 'vegam_zuegig');
   $('tradeText').textContent = v2 && v3 && zuegig
     ? `Second-order vegam solves in ${v2.compute_ms.toFixed(3)} ms (median duration ${v2.duration_s.toFixed(3)} s); third-order TOPPRA3 enforces ±${jerkLimit} rad/s³ jerk limits in ${v3.compute_ms.toFixed(3)} ms (median duration ${v3.duration_s.toFixed(3)} s). zuegig has the same limits and passes through ${zuegig.grid_points} of the 41 waypoints, but chooses the motion between them. It takes ${zuegig.compute_ms.toFixed(3)} ms for a shorter motion (median duration ${zuegig.duration_s.toFixed(3)} s).`
-    : 'Each point shows the median compute time and trajectory duration on each library’s default auto-proposed grid.';
+    : 'Each point shows the median compute time and trajectory duration on 75 grid points.';
   $('tradeTitle').textContent = $('output').selectedOptions[0].text + ' + TOPPRA3 and zuegig';
   $('engines').innerHTML = Object.values(engines).map(engine =>
     `<span style="--color:var(--${engine[1]})">${engineLabel(engine)}</span>`).join('');
@@ -226,8 +226,8 @@ export function comparison(data, checks) {
   plot.innerHTML = '<svg></svg>';
   const svg = plot.firstChild;
   const left = 46, right = plot.clientWidth-15, bottom = svg.clientHeight-49, top = 28;
-  const ticks = [0.1, 0.2, 0.5, 1, 2, 5];
-  const x = v => left + (right-left) * Math.log(v/0.09) / Math.log(ticks.at(-1)*1.2/0.09);
+  const ticks = [0.05, 0.1, 0.2, 0.5, 1, 2];
+  const x = v => left + (right-left) * Math.log(v/0.045) / Math.log(ticks.at(-1)*1.2/0.045);
   const yMin = 1.20, yMax = 1.65;
   const y = v => bottom - (bottom-top)*(v-yMin)/(yMax-yMin);
   let html = label(0, 12, 'Motion duration (s)', 'start') + label((left+right)/2, bottom+44, 'Compute time (ms) · log scale');

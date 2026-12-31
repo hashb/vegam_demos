@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from report import aggregate
 from run import OUTPUTS, PATHS, THIRD_ORDER_ENGINES, limit_use, prepare, solve, trial
-from workload import CASES, CYCLE, FILTER, VELOCITY, filter_waypoints, sample_times
+from workload import CASES, CYCLE, FILTER, KNOTS, POINTS, VELOCITY, filter_waypoints, sample_times
 
 
 @pytest.mark.parametrize("duration", [0.0003, CYCLE, 0.01, 1.776, 1.7791])
@@ -16,12 +16,9 @@ def test_sampling_clock(duration):
 
 
 @pytest.mark.parametrize("case", CASES)
-def test_vertical_legs_and_auto_vegam(case):
+def test_vertical_legs(case):
     path, solver = prepare("vegam", PATHS[case])
-    # vegam auto-selects chord-length knot positions on [0, 1].
-    assert path.waypoint_positions[0] == 0.0
-    assert path.waypoint_positions[-1] == pytest.approx(1.0)
-    assert not np.allclose(path.waypoint_positions, np.linspace(0, 1, len(PATHS[case])))
+    np.testing.assert_allclose(path.waypoint_positions, KNOTS, atol=1e-15)
 
     # First and last 20% of waypoints move vertically with fixed wrist orientation.
     for lo, hi, displacement in [(0, 8, -0.12), (32, 40, 0.12)]:
@@ -37,6 +34,14 @@ def test_vertical_legs_and_auto_vegam(case):
     data = solve("vegam", path, solver)
     speeds, _ = data._toppra_profile()
     assert np.all(speeds[1:-1] > 0)
+
+
+@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("engine", ["vegam", "toppra_python", "vegam_toppra3"])
+def test_every_grid_has_the_same_number_of_points(engine, case):
+    output = "quintic" if engine == "vegam_toppra3" else "constant"
+    _, ratios = trial(engine, case, output, check=True)
+    assert ratios["grid_points"] == POINTS == 75
 
 
 @pytest.mark.parametrize("output", OUTPUTS)
