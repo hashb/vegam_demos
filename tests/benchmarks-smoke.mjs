@@ -72,6 +72,35 @@ for (const values of checkRows) {
   }
 }
 
+// The tables shown without scripts repeat the recorded results.
+const parse = path => {
+  const [names, ...lines] = read(path).trim().split('\n').map(line => line.split(','));
+  return lines.map(values => Object.fromEntries(names.map((name, i) => [name, values[i]])));
+};
+const tables = [...read('index.html').matchAll(/<noscript>\s*<table[\s\S]*?<\/noscript>/g)].map(([table]) =>
+  [...table.matchAll(/<tr><th scope="row">.*<\/tr>/g)].map(([row]) =>
+    [...row.matchAll(/<t[hd][^>]*>([^<]*)</g)].map(cell => cell[1])));
+assert.equal(tables.length, 2);
+const scenes = parse('results/apple-silicon/scene_retiming/summary.csv');
+const jerkOf = (name, method) => +scenes.find(r => r.case === name && r.method === method).j_ratio;
+assert.deepEqual(tables[0], [...new Set(scenes.map(r => r.case))].map(name => [
+  (name[0].toUpperCase() + name.slice(1)).replaceAll('_', ' '),
+  jerkOf(name, 'TOPPRA').toFixed(1) + '×', jerkOf(name, 'TOPPRA3').toFixed(2) + '×',
+]));
+const speeds = parse('ur5e/results/apple-silicon/scaling.csv');
+const checked = parse('ur5e/results/apple-silicon/checks.csv');
+const baseline = speeds.find(r => r.engine === 'toppra_python').compute_ms;
+assert.deepEqual(tables[1], [
+  ['vegam', 'vegam TOPPRA'], ['toppra_cpp_optimized', 'TOPPRA C++ (patched)'], ['toppra_cpp', 'TOPPRA C++'],
+  ['toppra_python', 'TOPPRA Python'], ['vegam_toppra3', 'vegam TOPPRA3'], ['vegam_zuegig', 'vegam zuegig'],
+].map(([engine, name]) => {
+  const row = speeds.find(r => r.engine === engine);
+  const violations = checked.filter(r => r.engine === engine).reduce((sum, r) =>
+    sum + +r.velocity_violations + +r.acceleration_violations + +r.jerk_violations, 0);
+  return [name, ['vegam_toppra3', 'vegam_zuegig'].includes(engine) ? 'Yes' : 'No', (+row.compute_ms).toFixed(3) + ' ms',
+    (baseline / row.compute_ms).toFixed(2) + '×', (+row.duration_s).toFixed(3) + ' s', String(violations)];
+}));
+
 let count = 0;
 for (const move of ['cross', 'reach', 'short']) {
   for (const n of grids) {

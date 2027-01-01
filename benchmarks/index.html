@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Trajectory benchmarks · vegam demos</title>
+  <title>Trajectory benchmarks · vegam: time optimal path parameterization for robots</title>
   <meta name="description" content="Replay UR5e trajectories in WebAssembly, inspect joint jerk and compare vegam’s three planners with three TOPPRA implementations.">
   <script src="../theme.js"></script>
   <link rel="stylesheet" href="../theme.css">
   <link rel="stylesheet" href="web/style.css">
+  <noscript><style>.live-panel,.live-panel + .note,#jerk div.panel,#speed div.panel,#tradeoff div.panel,label:has(#studyPreset),#theme { display:none }</style></noscript>
   <link rel="canonical" href="https://demos.vegam.fyi/benchmarks/">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#131416" media="(prefers-color-scheme: dark)">
@@ -116,6 +117,21 @@
         <p class="note">The plot uses 4,001 samples per move. TOPPRA jerk is estimated from changes in acceleration. Finer sampling makes the spikes at acceleration steps taller. TOPPRA3 reports jerk directly.</p>
       </div>
       <p class="note" id="sceneSummary"></p>
+      <noscript>
+        <table class="panel">
+          <caption>Median peak jerk as a multiple of the limit, in seven UR5 scene families (fast plan options). TOPPRA has no jerk limit, so its value depends on how densely the motion is sampled.</caption>
+          <thead><tr><th scope="col">Scene</th><th scope="col">TOPPRA</th><th scope="col">TOPPRA3</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Bookshelf small</th><td>37.7×</td><td>0.99×</td></tr>
+            <tr><th scope="row">Bookshelf tall</th><td>46.8×</td><td>0.99×</td></tr>
+            <tr><th scope="row">Bookshelf thin</th><td>54.9×</td><td>0.99×</td></tr>
+            <tr><th scope="row">Box</th><td>46.7×</td><td>0.99×</td></tr>
+            <tr><th scope="row">Cage</th><td>37.0×</td><td>0.99×</td></tr>
+            <tr><th scope="row">Table pick</th><td>50.1×</td><td>0.99×</td></tr>
+            <tr><th scope="row">Table under pick</th><td>53.4×</td><td>0.99×</td></tr>
+          </tbody>
+        </table>
+      </noscript>
     </section>
 
     <section id="speed">
@@ -149,6 +165,20 @@
         </div>
         <p class="foot">The colored bars show the share of time in each phase. Phase medians can sum to a different value than the median total. Total displacement adds up how far all six joints move. A violation is a stretch in which one joint stays more than 0.1% over its velocity (1st order), acceleration (2nd order) or jerk (3rd order) limit, counted over all three moves on samples every 0.1 ms. The second-order engines have no jerk limit, so their jerk is not checked.</p>
       </div>
+      <noscript>
+        <table class="panel">
+          <caption>Median compute time and motion duration of the three moves, with vegam v0.0.7. The speedup is relative to TOPPRA Python. Violations are counted over all three moves.</caption>
+          <thead><tr><th scope="col">Engine</th><th scope="col">Limits jerk</th><th scope="col">Compute time</th><th scope="col">Speedup</th><th scope="col">Motion duration</th><th scope="col">Limit violations</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">vegam TOPPRA</th><td>No</td><td>0.119 ms</td><td>28.20×</td><td>1.234 s</td><td>0</td></tr>
+            <tr><th scope="row">TOPPRA C++ (patched)</th><td>No</td><td>0.208 ms</td><td>16.16×</td><td>1.235 s</td><td>3</td></tr>
+            <tr><th scope="row">TOPPRA C++</th><td>No</td><td>0.282 ms</td><td>11.95×</td><td>1.235 s</td><td>3</td></tr>
+            <tr><th scope="row">TOPPRA Python</th><td>No</td><td>3.365 ms</td><td>1.00×</td><td>1.235 s</td><td>3</td></tr>
+            <tr><th scope="row">vegam TOPPRA3</th><td>Yes</td><td>0.515 ms</td><td>6.53×</td><td>1.456 s</td><td>0</td></tr>
+            <tr><th scope="row">vegam zuegig</th><td>Yes</td><td>1.188 ms</td><td>2.83×</td><td>1.338 s</td><td>0</td></tr>
+          </tbody>
+        </table>
+      </noscript>
     </section>
     <section id="tradeoff">
       <h2>Compute time vs. motion duration</h2>

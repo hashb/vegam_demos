@@ -130,6 +130,10 @@ input[type=range]::-moz-range-progress, input[type=range]::-moz-range-thumb { ba
 #scatter circle { cursor:pointer; outline:none }
 #scatter circle:hover, #scatter circle:focus-visible { stroke:var(--text); stroke-width:2 }
 #inspection { min-height:21px; text-align:center; color:var(--text) }
+/* Shown without scripts, instead of the charts. */
+table.panel { display:block; overflow-x:auto; margin-top:20px; padding:14px 24px; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums }
+table.panel caption { text-align:left; padding-bottom:10px; color:var(--muted) }
+table.panel :is(th,td) { padding:8px 24px 8px 0; text-align:left; border-bottom:1px solid var(--line) }
 .studies { margin-top:20px }
 .studies a { display:grid; grid-template-columns:200px 1fr auto; gap:16px; padding:16px 24px; color:var(--text); font-weight:600 }
 .studies a::after { content:"⤢"; color:var(--vegam) }
